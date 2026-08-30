@@ -1,0 +1,93 @@
+destination: docs
+
+toc:
+  depth: 3
+
+url: https://mengxu98.github.io/inferCSN/
+
+template:
+  bootstrap: 5
+  light-switch: true
+  package: thistemplate
+
+navbar:
+  structure:
+    left:  [articles, reference, tutorials, news]
+    right: [github, mengxu, lightswitch]
+
+  components:
+    github:
+      icon: fab fa-github fa-lg
+      href: https://github.com/mengxu98/inferCSN
+      title: GitHub
+      aria-label: GitHub repository
+
+    mengxu:
+      icon: fas fa-home fa-lg
+      href: https://github.com/mengxu98
+      title: MengXu
+      aria-label: MengXu's GitHub profile
+
+    reference:
+      text: Reference
+      href: reference/index.html
+
+reference:
+
+- subtitle: "Inferring cell-specific gene regulatory network"
+- contents:
+  - inferCSN-package
+  - infercsn_logo
+  - inferCSN
+
+- subtitle: "Network evaluation"
+- contents:
+  - calculate_metrics
+  - calculate_accuracy
+  - calculate_auc
+  - calculate_auroc
+  - calculate_auprc
+  - calculate_precision
+  - calculate_recall
+  - calculate_f1
+  - calculate_si
+  - calculate_ji
+
+- subtitle: "Network visualization"
+- contents:
+  - plot_contrast_networks
+  - plot_dynamic_networks
+  - plot_network_heatmap
+  - plot_static_networks
+
+- subtitle: "Plotting functions"
+- contents:
+  - plot_coefficient
+  - plot_coefficients
+  - plot_edges_comparison
+  - plot_embedding
+  - plot_histogram
+  - plot_scatter
+
+- subtitle: "Calculate gene rank"
+- contents:
+  - calculate_gene_rank
+
+- subtitle: "Sparse regression model"
+- contents:
+  - single_network
+  - fit_greedy_l0
+
+- subtitle: "Utils functions"
+- contents:
+  - filter_sort_matrix
+  - meta_cells
+  - network_format
+  - print.infercsn_logo
+  - subsampling
+
+- subtitle: "Example data"
+- contents:
+  - example_matrix
+  - example_meta_data
+  - example_ground_truth
