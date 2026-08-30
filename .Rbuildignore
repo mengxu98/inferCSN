@@ -1,0 +1,30 @@
+# Build artifacts
+^.*\.dll$
+^.*\.o$
+^.*\.so$
+^libs
+
+# CRAN submission files
+^CRAN-SUBMISSION$
+^cran-comments\.md$
+
+# Development directories
+^\.github$
+^dev$
+^renv$
+^renv\.lock$
+^scripts$
+^test($|/)
+
+# Documentation
+^_pkgdown\.yml$
+^docs$
+^pkgdown$
+
+# IDE and project files
+^\.Rproj\.user$
+^\.vscode$
+^.*\.Rproj$
+
+# License
+^LICENSE\.md$
