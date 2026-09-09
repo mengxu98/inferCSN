@@ -1,0 +1,21 @@
+# Binary files
+*.dll
+*.o
+*.so
+
+# Directories
+.vscode
+docs
+pkgdown
+src-i386
+src-x64
+test
+
+# macOS files
+.DS_Store
+
+# R files
+.Rhistory
+.Rprofile
+.Rproj.user
+.Ruserdata
