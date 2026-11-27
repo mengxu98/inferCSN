@@ -154,3 +154,33 @@ test_that("overlapping branches use unique transitions for the support bound", {
     unique_transitions - distinct_branches - 1L
   )
 })
+
+test_that("inference can reuse the weighted lagged design without changing edges", {
+  set.seed(2034)
+  n <- 36L
+  expression <- cbind(tf = rnorm(n), target = rnorm(n), noise = rnorm(n))
+  expression[12L, "target"] <- NA_real_
+  pseudotime <- cbind(
+    full = rep(seq_len(n / 2L), each = 2L),
+    overlap = c(rep(seq_len(n / 2L - 4L), each = 2L), rep(NA_real_, 8L))
+  )
+  params <- list(cores = 1L, pseudotime_lag_steps = 1L)
+  native <- inferCSN:::infer_network
+  reference <- inferCSN:::prepare_lagged_expression(expression, pseudotime, 0.05, 1L, 1L)
+  ordinary <- native(expression, colnames(expression), pseudotime, params)
+  params$return_fwl_design <- 1L
+  updated <- native(expression, colnames(expression), pseudotime, params)
+  design <- attr(updated, "fwl_design", exact = TRUE)
+  expect_true(design$lagged)
+  expect_identical(design$x, unname(reference$x))
+  expect_identical(design$y, unname(reference$y))
+  expect_null(attr(ordinary, "fwl_design", exact = TRUE))
+  attr(updated, "fwl_design") <- NULL
+  expect_identical(updated, ordinary)
+
+  no_time <- native(expression, colnames(expression), matrix(numeric(), n, 0L), params)
+  expect_identical(attr(no_time, "fwl_design", exact = TRUE), list(lagged = FALSE))
+  too_few <- native(expression[1L, , drop = FALSE], colnames(expression),
+    matrix(numeric(), 1L, 0L), params)
+  expect_identical(attr(too_few, "fwl_design", exact = TRUE), list(lagged = FALSE))
+})
