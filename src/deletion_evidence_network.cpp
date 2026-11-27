@@ -327,8 +327,9 @@ DataFrame infer_network(
   const auto expression_at = [expression_values, n](int gene, int cell) {
     return expression_values[static_cast<size_t>(gene) * n + cell];
   };
+  const bool return_fwl_design = list_int_or_default(params, "return_fwl_design", 0) != 0;
   if (p == 0 || n < 2) {
-    return DataFrame::create(
+    DataFrame network = DataFrame::create(
       _["regulator"] = CharacterVector(),
       _["target"] = CharacterVector(),
       _["standardized_beta"] = NumericVector(),
@@ -336,6 +337,10 @@ DataFrame infer_network(
       _["weight"] = NumericVector(),
       _["stringsAsFactors"] = false
     );
+    if (return_fwl_design) {
+      network.attr("fwl_design") = List::create(_["lagged"] = false);
+    }
+    return network;
   }
 
   int max_support = static_cast<int>(list_numeric_or_default(params, "max_support_size", 0.0));
@@ -424,6 +429,17 @@ DataFrame infer_network(
   std::vector<double> lag_y_ss_vec;
   std::vector<char> lag_predictor_valid(p, 0);
   std::vector<char> lag_response_valid(p, 0);
+  const bool keep_alignment = return_fwl_design && use_lag;
+  NumericMatrix fwl_x, fwl_y;
+  int fwl_offset = 0;
+  if (keep_alignment) {
+    int rows = 0;
+    for (const LagBranch& branch : lag_branches) {
+      rows += static_cast<int>(branch.states.size()) - branch.steps;
+    }
+    fwl_x = NumericMatrix(rows, p);
+    fwl_y = NumericMatrix(rows, p);
+  }
   if (use_lag) {
     lag_predictor_gram.assign(static_cast<size_t>(p) * p, 0.0);
     lag_cross.assign(static_cast<size_t>(p) * p, 0.0);
@@ -433,6 +449,17 @@ DataFrame infer_network(
       const int lag_n = static_cast<int>(branch.states.size()) - branch.steps;
 
       LagExpression aligned = lag_expression_branch(expression, branch, cores);
+      if (keep_alignment) {
+        for (int gene = 0; gene < p; ++gene) {
+          for (int row = 0; row < lag_n; ++row) {
+            const double scale = std::sqrt(branch.transition_weight[row]);
+            const size_t position = static_cast<size_t>(gene) * lag_n + row;
+            fwl_x(fwl_offset + row, gene) = aligned.x[position] * scale;
+            fwl_y(fwl_offset + row, gene) = aligned.y[position] * scale;
+          }
+        }
+        fwl_offset += lag_n;
+      }
       for (int gene = 0; gene < p; ++gene) {
         lag_predictor_valid[gene] |= aligned.predictor_valid[gene];
         lag_response_valid[gene] |= aligned.response_valid[gene];
@@ -565,7 +592,7 @@ DataFrame infer_network(
     weights.push_back(edge.weight);
   }
 
-  return DataFrame::create(
+  DataFrame network = DataFrame::create(
     _["regulator"] = regulators,
     _["target"] = targets,
     _["standardized_beta"] = standardized_betas,
@@ -573,6 +600,16 @@ DataFrame infer_network(
     _["weight"] = weights,
     _["stringsAsFactors"] = false
   );
+  if (return_fwl_design) {
+    if (keep_alignment) {
+      network.attr("fwl_design") = List::create(
+        _["lagged"] = true, _["x"] = fwl_x, _["y"] = fwl_y
+      );
+    } else {
+      network.attr("fwl_design") = List::create(_["lagged"] = false);
+    }
+  }
+  return network;
 }
 
 static void copy_candidate_gram(
