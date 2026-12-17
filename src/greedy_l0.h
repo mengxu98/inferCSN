@@ -30,6 +30,7 @@ struct TargetFit {
   double rss;
   double bic;
   std::vector<int> support;
+  std::vector<double> support_inverse;
 
   TargetFit() : r2(0.0), rss(0.0), bic(std::numeric_limits<double>::infinity()) {}
 };
@@ -38,6 +39,67 @@ struct LagBranch {
   std::vector<std::vector<int> > states;
   std::vector<double> transition_weight;
   int steps;
+};
+
+struct GramView {
+  const double* data;
+  int stride;
+  const int* map;
+  bool sym;
+
+  GramView(const double* ptr, int p_stride, const int* cand_map = nullptr, bool exact_sym = false)
+      : data(ptr), stride(p_stride), map(cand_map), sym(exact_sym) {}
+
+  inline int global_idx(int i) const {
+    return map ? map[i] : i;
+  }
+
+  inline const double* col_ptr(int j) const {
+    return data + static_cast<size_t>(map ? map[j] : j) * stride;
+  }
+
+  inline double operator()(int i, int j) const {
+    const int gi = map ? map[i] : i;
+    const int gj = map ? map[j] : j;
+    return data[static_cast<size_t>(gi) * stride + gj];
+  }
+};
+
+struct GreedyWorkspace {
+  std::vector<int> eligible;
+  std::vector<int> g_elig;
+  std::vector<int> selected;
+  std::vector<int> best_path_selected;
+  std::vector<int> current_support;
+  std::vector<int> best_support;
+  std::vector<int> trial_support;
+  std::vector<int> active_list;
+  std::vector<int> g_sub;
+  std::vector<char> used_pos;
+  std::vector<char> current_used;
+  std::vector<char> outside_valid;
+  std::vector<double> res_var;
+  std::vector<double> res_cross;
+  std::vector<double> diag_vals;
+  std::vector<double> diag_active;
+  std::vector<double> q_buf;
+  std::vector<double> z_y;
+  std::vector<double> w_buf;
+  std::vector<double> current_beta;
+  std::vector<double> current_lower;
+  std::vector<double> best_beta;
+  std::vector<double> current_inverse;
+  std::vector<double> last_inverse;
+  std::vector<double> active_projection;
+  std::vector<double> outside_variance;
+  std::vector<double> outside_cross;
+  std::vector<double> selected_cross;
+  std::vector<double> removal_sse;
+  std::vector<double> removal_variance;
+  std::vector<double> rhs_buf;
+  std::vector<double> chol_z;
+  std::vector<double> chol_linv;
+  std::vector<double> work_lower;
 };
 
 [[maybe_unused]] static std::vector<int> lag_transition_key(
@@ -239,244 +301,201 @@ static bool solve_linear_system(
   return true;
 }
 
-static bool fit_subset_coefficients(
-    const std::vector<double>& gram,
-    const std::vector<double>& xty,
+static bool cholesky_factor_subset_view(
+    const GramView& gram,
     const std::vector<int>& subset,
-    int p,
-    std::vector<double>& beta
+    std::vector<double>& lower
 ) {
   const int k = static_cast<int>(subset.size());
-  std::vector<double> lhs(static_cast<size_t>(k) * k, 0.0);
-  std::vector<double> rhs(k, 0.0);
-  for (int i = 0; i < k; ++i) {
-    rhs[i] = xty[subset[i]];
-    for (int j = 0; j < k; ++j) {
-      lhs[static_cast<size_t>(i) * k + j] = gram[static_cast<size_t>(subset[i]) * p + subset[j]];
-    }
+  lower.assign(static_cast<size_t>(k) * k, 0.0);
+  if (k == 0) {
+    return true;
   }
-  return solve_linear_system(std::move(lhs), std::move(rhs), k, beta);
-}
-
-struct InversePathCache {
-  std::vector<int> subset;
-  std::vector<int> pivots;
-  std::vector<double> diagonals;
-  std::vector<double> pivot_gram;
-  std::vector<double> pivot_inverse;
-  std::vector<double> factors;
-  std::vector<double> inverse;
   double matrix_scale = 0.0;
-};
-
-static bool extend_subset_inverse(
-    const std::vector<double>& gram,
-    const std::vector<int>& subset,
-    int p,
-    InversePathCache& cache,
-    std::vector<double>& inverse
-) {
-  const int old_k = static_cast<int>(cache.subset.size());
-  const int k = static_cast<int>(subset.size());
-  if (old_k == 0 || k != old_k + 1 ||
-      !std::equal(cache.subset.begin(), cache.subset.end(), subset.begin())) {
-    return false;
+  for (int i = 0; i < k; ++i) {
+    matrix_scale = std::max(matrix_scale, std::fabs(gram(subset[i], subset[i])));
   }
-  const int added = subset.back();
-  const double added_diagonal = gram[static_cast<size_t>(added) * p + added];
-  const double matrix_scale = std::max(cache.matrix_scale, std::fabs(added_diagonal));
-  const double tolerance = 1e-10 * std::max(1.0, matrix_scale);
-  std::vector<double> last_column(old_k);
-  std::vector<double> last_row(k);
-  std::vector<double> last_inverse(k, 0.0);
-  for (int i = 0; i < old_k; ++i) {
-    last_column[i] = gram[static_cast<size_t>(subset[i]) * p + added];
-    last_row[i] = gram[static_cast<size_t>(added) * p + subset[i]];
-  }
-  last_row[old_k] = added_diagonal;
-  last_inverse[old_k] = 1.0;
-
-  std::vector<double> pivot_last_values(old_k);
-  std::vector<double> last_factors(old_k);
-
-  for (int column = 0; column < old_k; ++column) {
-    const double diagonal = cache.diagonals[column];
-    // The appended row is last in pivot tie order. Equality keeps the old
-    // pivot; a strictly larger candidate requires a full recomputation.
-    if (std::fabs(diagonal) <= tolerance ||
-        std::fabs(last_row[column]) > std::fabs(diagonal)) {
+  const double tol = 1e-10 * std::max(1.0, matrix_scale);
+  for (int i = 0; i < k; ++i) {
+    const int si = subset[i];
+    const double* row_i = gram.sym ? gram.col_ptr(si) : nullptr;
+    double* li = lower.data() + static_cast<size_t>(i) * k;
+    for (int j = 0; j < i; ++j) {
+      const double* lj = lower.data() + static_cast<size_t>(j) * k;
+      double sum = row_i ? row_i[gram.global_idx(subset[j])] : gram(si, subset[j]);
+      for (int m = 0; m < j; ++m) {
+        sum -= li[m] * lj[m];
+      }
+      li[j] = sum / lj[j];
+    }
+    double diag = row_i ? row_i[gram.global_idx(si)] : gram(si, si);
+    for (int m = 0; m < i; ++m) {
+      diag -= li[m] * li[m];
+    }
+    if (!std::isfinite(diag) || diag <= tol) {
       return false;
     }
-    const int pivot = cache.pivots[column];
-    std::swap(last_column[column], last_column[pivot]);
-    last_column[column] /= diagonal;
-    const double pivot_last = last_column[column];
-    const size_t old_offset = static_cast<size_t>(column) * old_k;
-    pivot_last_values[column] = pivot_last;
-
-    const double factor = last_row[column];
-    last_factors[column] = factor;
-    if (factor != 0.0) {
-      for (int item = column; item < old_k; ++item) {
-        last_row[item] -= factor * cache.pivot_gram[old_offset + item];
-      }
-      last_row[old_k] -= factor * pivot_last;
-      for (int item = 0; item < old_k; ++item) {
-        last_inverse[item] -= factor * cache.pivot_inverse[old_offset + item];
-      }
-    }
-    for (int row = 0; row < old_k; ++row) {
-      if (row == column) {
-        continue;
-      }
-      const double old_factor = cache.factors[old_offset + row];
-      if (old_factor != 0.0) {
-        last_column[row] -= old_factor * pivot_last;
-      }
-    }
+    li[i] = std::sqrt(diag);
   }
-
-  const double diagonal = last_row[old_k];
-  if (std::fabs(diagonal) <= tolerance) {
-    return false;
-  }
-  // Allocate and copy the enlarged cache only after the old pivots pass.
-  InversePathCache next;
-  next.subset = subset;
-  next.pivots = cache.pivots;
-  next.pivots.push_back(old_k);
-  next.diagonals = cache.diagonals;
-  next.diagonals.push_back(0.0);
-  next.matrix_scale = matrix_scale;
-  const size_t size = static_cast<size_t>(k) * k;
-  next.pivot_gram.assign(size, 0.0);
-  next.pivot_inverse.assign(size, 0.0);
-  next.factors.assign(size, 0.0);
-  inverse.assign(size, 0.0);
-  for (int row = 0; row < old_k; ++row) {
-    const size_t old_offset = static_cast<size_t>(row) * old_k;
-    const size_t offset = static_cast<size_t>(row) * k;
-    std::copy_n(cache.pivot_gram.data() + old_offset, old_k, next.pivot_gram.data() + offset);
-    std::copy_n(cache.pivot_inverse.data() + old_offset, old_k, next.pivot_inverse.data() + offset);
-    std::copy_n(cache.factors.data() + old_offset, old_k, next.factors.data() + offset);
-    std::copy_n(cache.inverse.data() + old_offset, old_k, inverse.data() + offset);
-    next.pivot_gram[offset + old_k] = pivot_last_values[row];
-    next.factors[offset + old_k] = last_factors[row];
-  }
-
-  next.diagonals[old_k] = diagonal;
-  next.pivot_gram[static_cast<size_t>(old_k) * k + old_k] = diagonal / diagonal;
-  for (int item = 0; item < k; ++item) {
-    last_inverse[item] /= diagonal;
-    inverse[static_cast<size_t>(old_k) * k + item] = last_inverse[item];
-    next.pivot_inverse[static_cast<size_t>(old_k) * k + item] = last_inverse[item];
-  }
-  for (int row = 0; row < old_k; ++row) {
-    const double factor = last_column[row];
-    next.factors[static_cast<size_t>(old_k) * k + row] = factor;
-    if (factor != 0.0) {
-      for (int item = 0; item < k; ++item) {
-        inverse[static_cast<size_t>(row) * k + item] -= factor * last_inverse[item];
-      }
-    }
-  }
-  next.inverse = inverse;
-  cache = std::move(next);
   return true;
 }
 
-// The x86 generic build uses separate multiply and subtract operations.
-#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__)) && !defined(__FMA__)
-#define INFERCSN_AVX2_ELIMINATION 1
-__attribute__((target("avx2,no-fma")))
-static void eliminate_column_avx2(
-    double* work,
-    double* inverse,
+static bool cholesky_solve_from_lower_ws(
+    const std::vector<double>& lower,
+    const std::vector<double>& rhs,
     int k,
-    int column,
-    double* factors
+    std::vector<double>& solution,
+    std::vector<double>& z
 ) {
-  const size_t pivot_offset = static_cast<size_t>(column) * k;
-  for (int row = 0; row < k; ++row) {
-    if (row == column) {
-      continue;
+  solution.assign(k, 0.0);
+  if (k == 0) {
+    return true;
+  }
+  z.resize(k);
+  for (int i = 0; i < k; ++i) {
+    const double* li = lower.data() + static_cast<size_t>(i) * k;
+    double sum = rhs[i];
+    for (int j = 0; j < i; ++j) {
+      sum -= li[j] * z[j];
     }
-    const size_t offset = static_cast<size_t>(row) * k;
-    double* __restrict__ work_row = work + offset;
-    const double factor = work_row[column];
-    if (factors) {
-      factors[row] = factor;
+    z[i] = sum / li[i];
+  }
+  for (int i = k - 1; i >= 0; --i) {
+    double sum = z[i];
+    for (int j = i + 1; j < k; ++j) {
+      sum -= lower[static_cast<size_t>(j) * k + i] * solution[j];
     }
-    if (factor == 0.0) {
-      continue;
+    solution[i] = sum / lower[static_cast<size_t>(i) * k + i];
+  }
+  return true;
+}
+
+inline bool cholesky_solve_from_lower(
+    const std::vector<double>& lower,
+    const std::vector<double>& rhs,
+    int k,
+    std::vector<double>& solution
+) {
+  std::vector<double> z;
+  return cholesky_solve_from_lower_ws(lower, rhs, k, solution, z);
+}
+
+static void cholesky_invert_from_lower_ws(
+    const std::vector<double>& lower,
+    int k,
+    std::vector<double>& inverse,
+    std::vector<double>& linv
+) {
+  inverse.assign(static_cast<size_t>(k) * k, 0.0);
+  if (k == 0) {
+    return;
+  }
+  linv.assign(static_cast<size_t>(k) * k, 0.0);
+  for (int i = 0; i < k; ++i) {
+    const double inv_diag = 1.0 / lower[static_cast<size_t>(i) * k + i];
+    linv[static_cast<size_t>(i) * k + i] = inv_diag;
+    const double* li = lower.data() + static_cast<size_t>(i) * k;
+    for (int j = 0; j < i; ++j) {
+      double sum = 0.0;
+      for (int m = j; m < i; ++m) {
+        sum -= li[m] * linv[static_cast<size_t>(m) * k + j];
+      }
+      linv[static_cast<size_t>(i) * k + j] = sum * inv_diag;
     }
-    const double* __restrict__ pivot_work = work + pivot_offset;
-    for (int item = column; item < k; ++item) {
-      work_row[item] -= factor * pivot_work[item];
-    }
-    double* __restrict__ inverse_row = inverse + offset;
-    const double* __restrict__ pivot_inverse = inverse + pivot_offset;
-    for (int item = 0; item <= column; ++item) {
-      inverse_row[item] -= factor * pivot_inverse[item];
+  }
+  for (int i = 0; i < k; ++i) {
+    for (int j = 0; j <= i; ++j) {
+      double sum = 0.0;
+      for (int m = i; m < k; ++m) {
+        sum += linv[static_cast<size_t>(m) * k + i] * linv[static_cast<size_t>(m) * k + j];
+      }
+      inverse[static_cast<size_t>(i) * k + j] = sum;
+      inverse[static_cast<size_t>(j) * k + i] = sum;
     }
   }
 }
-#endif
 
-static bool invert_subset_gram(
-    const std::vector<double>& gram,
+static bool fit_subset_coefficients_view_ws(
+    const GramView& gram,
+    const std::vector<double>& xty,
     const std::vector<int>& subset,
-    int p,
-    std::vector<double>& inverse,
-    InversePathCache* cache = nullptr
+    std::vector<double>& beta,
+    GreedyWorkspace& ws,
+    std::vector<double>* lower_out = nullptr
 ) {
-  if (cache && extend_subset_inverse(gram, subset, p, *cache, inverse)) {
+  const int k = static_cast<int>(subset.size());
+  if (k == 0) {
+    beta.clear();
+    if (lower_out) lower_out->clear();
     return true;
   }
-  const int k = static_cast<int>(subset.size());
-#ifdef INFERCSN_AVX2_ELIMINATION
-  static const bool has_avx2 = __builtin_cpu_supports("avx2");
-  const bool use_avx2 = has_avx2 && k >= 64;
-#endif
-  if (cache) {
-    *cache = InversePathCache();
-    cache->pivots.resize(k);
-    cache->diagonals.resize(k);
-    cache->pivot_gram.assign(static_cast<size_t>(k) * k, 0.0);
-    cache->pivot_inverse.assign(static_cast<size_t>(k) * k, 0.0);
-    cache->factors.assign(static_cast<size_t>(k) * k, 0.0);
+  ws.rhs_buf.resize(k);
+  for (int i = 0; i < k; ++i) {
+    ws.rhs_buf[i] = xty[subset[i]];
   }
+  if (cholesky_factor_subset_view(gram, subset, ws.work_lower)) {
+    const bool ok = cholesky_solve_from_lower_ws(ws.work_lower, ws.rhs_buf, k, beta, ws.chol_z);
+    if (ok && lower_out) {
+      lower_out->swap(ws.work_lower);
+    }
+    return ok;
+  }
+  if (lower_out) lower_out->clear();
+  std::vector<double> lhs(static_cast<size_t>(k) * k, 0.0);
+  for (int i = 0; i < k; ++i) {
+    for (int j = 0; j < k; ++j) {
+      lhs[static_cast<size_t>(i) * k + j] = gram(subset[i], subset[j]);
+    }
+  }
+  return solve_linear_system(std::move(lhs), ws.rhs_buf, k, beta);
+}
+
+static bool invert_subset_gram_spd_view(
+    const GramView& gram,
+    const std::vector<int>& subset,
+    std::vector<double>& inverse
+) {
+  const int k = static_cast<int>(subset.size());
+  if (k == 0) {
+    inverse.clear();
+    return true;
+  }
+  std::vector<double> lower;
+  std::vector<double> linv;
+  if (cholesky_factor_subset_view(gram, subset, lower)) {
+    cholesky_invert_from_lower_ws(lower, k, inverse, linv);
+    return true;
+  }
+  return false;
+}
+
+static bool invert_subset_gram_view(
+    const GramView& gram,
+    const std::vector<int>& subset,
+    std::vector<double>& inverse
+) {
+  const int k = static_cast<int>(subset.size());
   inverse.assign(static_cast<size_t>(k) * k, 0.0);
   if (k == 0) {
     return true;
   }
-
   std::vector<double> work(static_cast<size_t>(k) * k, 0.0);
   std::vector<int> inverse_columns(k);
   double matrix_scale = 0.0;
   for (int row = 0; row < k; ++row) {
     inverse_columns[row] = row;
     for (int column = 0; column < k; ++column) {
-      work[static_cast<size_t>(row) * k + column] =
-        gram[static_cast<size_t>(subset[row]) * p + subset[column]];
+      work[static_cast<size_t>(row) * k + column] = gram(subset[row], subset[column]);
     }
     inverse[static_cast<size_t>(row) * k + row] = 1.0;
-    matrix_scale = std::max(
-      matrix_scale,
-      std::fabs(work[static_cast<size_t>(row) * k + row])
-    );
+    matrix_scale = std::max(matrix_scale, std::fabs(work[static_cast<size_t>(row) * k + row]));
   }
-
   const double pivot_tolerance = 1e-10 * std::max(1.0, matrix_scale);
   for (int column = 0; column < k; ++column) {
     int pivot = column;
-    double pivot_abs = std::fabs(
-      work[static_cast<size_t>(column) * k + column]
-    );
+    double pivot_abs = std::fabs(work[static_cast<size_t>(column) * k + column]);
     for (int row = column + 1; row < k; ++row) {
-      const double candidate = std::fabs(
-        work[static_cast<size_t>(row) * k + column]
-      );
+      const double candidate = std::fabs(work[static_cast<size_t>(row) * k + column]);
       if (candidate > pivot_abs) {
         pivot = row;
         pivot_abs = candidate;
@@ -488,76 +507,32 @@ static bool invert_subset_gram(
     if (pivot != column) {
       std::swap(inverse_columns[column], inverse_columns[pivot]);
       for (int item = 0; item < k; ++item) {
-        std::swap(
-          work[static_cast<size_t>(column) * k + item],
-          work[static_cast<size_t>(pivot) * k + item]
-        );
-        std::swap(
-          inverse[static_cast<size_t>(column) * k + item],
-          inverse[static_cast<size_t>(pivot) * k + item]
-        );
+        std::swap(work[static_cast<size_t>(column) * k + item], work[static_cast<size_t>(pivot) * k + item]);
+        std::swap(inverse[static_cast<size_t>(column) * k + item], inverse[static_cast<size_t>(pivot) * k + item]);
       }
-      // Track the same column permutation in the inverse. Its pivot row then
-      // has nonzeros only in columns 0..column, even after row pivoting.
       for (int row = 0; row < k; ++row) {
-        std::swap(
-          inverse[static_cast<size_t>(row) * k + column],
-          inverse[static_cast<size_t>(row) * k + pivot]
-        );
+        std::swap(inverse[static_cast<size_t>(row) * k + column], inverse[static_cast<size_t>(row) * k + pivot]);
       }
     }
-
     const double diagonal = work[static_cast<size_t>(column) * k + column];
-    if (cache) {
-      cache->pivots[column] = pivot;
-      cache->diagonals[column] = diagonal;
-    }
     for (int item = column; item < k; ++item) {
       work[static_cast<size_t>(column) * k + item] /= diagonal;
     }
     for (int item = 0; item <= column; ++item) {
       inverse[static_cast<size_t>(column) * k + item] /= diagonal;
     }
-    if (cache) {
-      const size_t offset = static_cast<size_t>(column) * k;
-      for (int item = column; item < k; ++item) {
-        cache->pivot_gram[offset + item] = work[offset + item];
-      }
-      for (int item = 0; item <= column; ++item) {
-        cache->pivot_inverse[offset + inverse_columns[item]] = inverse[offset + item];
-      }
-    }
-#ifdef INFERCSN_AVX2_ELIMINATION
-    if (use_avx2) {
-      eliminate_column_avx2(
-        work.data(), inverse.data(), k, column,
-        cache ? cache->factors.data() + static_cast<size_t>(column) * k : nullptr
-      );
-      continue;
-    }
-#endif
     for (int row = 0; row < k; ++row) {
-      if (row == column) {
-        continue;
-      }
+      if (row == column) continue;
       const double factor = work[static_cast<size_t>(row) * k + column];
-      if (cache) {
-        cache->factors[static_cast<size_t>(column) * k + row] = factor;
-      }
-      if (factor == 0.0) {
-        continue;
-      }
+      if (factor == 0.0) continue;
       for (int item = column; item < k; ++item) {
-        work[static_cast<size_t>(row) * k + item] -=
-          factor * work[static_cast<size_t>(column) * k + item];
+        work[static_cast<size_t>(row) * k + item] -= factor * work[static_cast<size_t>(column) * k + item];
       }
       for (int item = 0; item <= column; ++item) {
-        inverse[static_cast<size_t>(row) * k + item] -=
-          factor * inverse[static_cast<size_t>(column) * k + item];
+        inverse[static_cast<size_t>(row) * k + item] -= factor * inverse[static_cast<size_t>(column) * k + item];
       }
     }
   }
-  // Restore the caller's original column order.
   std::vector<double> ordered_inverse(static_cast<size_t>(k) * k);
   for (int row = 0; row < k; ++row) {
     for (int column = 0; column < k; ++column) {
@@ -566,49 +541,99 @@ static bool invert_subset_gram(
     }
   }
   inverse.swap(ordered_inverse);
-  if (cache) {
-    cache->subset = subset;
-    cache->matrix_scale = matrix_scale;
-    cache->inverse = inverse;
-  }
   return true;
 }
 
-static void residual_candidate_statistics(
+inline bool invert_subset_gram(
     const std::vector<double>& gram,
+    const std::vector<int>& subset,
+    int p,
+    std::vector<double>& inverse
+) {
+  return invert_subset_gram_view(GramView(gram.data(), p, nullptr, false), subset, inverse);
+}
+
+static void residual_candidate_statistics_view(
+    const GramView& gram,
     const std::vector<double>& xty,
     const std::vector<int>& subset,
     const std::vector<double>& beta,
     const std::vector<double>& inverse,
-    const std::vector<char>& allowed,
-    const std::vector<char>& used,
-    int p,
-    std::vector<double>& projection,
-    std::vector<double>& residual_variance,
-    std::vector<double>& residual_cross,
-    std::vector<char>& valid
+    const std::vector<int>& active_list,
+    GreedyWorkspace& ws
 ) {
   const int k = static_cast<int>(subset.size());
-  projection.assign(static_cast<size_t>(p) * k, 0.0);
-  residual_variance.assign(p, 0.0);
-  residual_cross.assign(p, 0.0);
-  valid.assign(p, 0);
+  const int m = static_cast<int>(active_list.size());
+  ws.outside_variance.assign(m, 0.0);
+  ws.outside_cross.assign(m, 0.0);
+  ws.outside_valid.assign(m, 0);
+  ws.diag_active.resize(m);
+  if (m == 0) {
+    ws.active_projection.clear();
+    return;
+  }
 
-  if (k > 0) {
-    std::vector<double> inverse_column_major(static_cast<size_t>(k) * k, 0.0);
-    std::vector<double> selected_cross(static_cast<size_t>(k) * p, 0.0);
-    for (int column = 0; column < k; ++column) {
-      for (int row = 0; row < k; ++row) {
-        inverse_column_major[static_cast<size_t>(column) * k + row] =
-          inverse[static_cast<size_t>(row) * k + column];
+  if (k == 0) {
+    ws.active_projection.clear();
+    for (int pos = 0; pos < m; ++pos) {
+      const int regulator = active_list[pos];
+      const double diag = gram(regulator, regulator);
+      ws.diag_active[pos] = diag;
+      const double variance_tolerance = 1e-10 * std::max(1.0, std::fabs(diag));
+      ws.outside_variance[pos] = diag;
+      ws.outside_cross[pos] = xty[regulator];
+      if (diag > variance_tolerance && R_finite(diag)) {
+        ws.outside_valid[pos] = 1;
       }
     }
-    for (int regulator = 0; regulator < p; ++regulator) {
+    return;
+  }
+
+  ws.g_sub.resize(k);
+  for (int row = 0; row < k; ++row) {
+    ws.g_sub[row] = gram.global_idx(subset[row]);
+  }
+  const int* gsub_ptr = ws.g_sub.data();
+
+  ws.selected_cross.resize(static_cast<size_t>(k) * m);
+  ws.active_projection.resize(static_cast<size_t>(k) * m);
+
+  if (gram.sym) {
+    for (int pos = 0; pos < m; ++pos) {
+      const int regulator = active_list[pos];
+      const double* col_r = gram.col_ptr(regulator);
+      ws.diag_active[pos] = col_r[gram.global_idx(regulator)];
+      double* dst = ws.selected_cross.data() + static_cast<size_t>(pos) * k;
       for (int row = 0; row < k; ++row) {
-        selected_cross[static_cast<size_t>(regulator) * k + row] =
-          gram[static_cast<size_t>(subset[row]) * p + regulator];
+        dst[row] = col_r[gsub_ptr[row]];
       }
     }
+  } else {
+    for (int pos = 0; pos < m; ++pos) {
+      const int regulator = active_list[pos];
+      ws.diag_active[pos] = gram(regulator, regulator);
+      double* dst = ws.selected_cross.data() + static_cast<size_t>(pos) * k;
+      for (int row = 0; row < k; ++row) {
+        dst[row] = gram(subset[row], regulator);
+      }
+    }
+  }
+
+  if (k <= 8) {
+    const double* inv_data = inverse.data();
+    for (int pos = 0; pos < m; ++pos) {
+      const double* g_col = ws.selected_cross.data() + static_cast<size_t>(pos) * k;
+      double* p_col = ws.active_projection.data() + static_cast<size_t>(pos) * k;
+      for (int r = 0; r < k; ++r) {
+        const double* inv_row = inv_data + static_cast<size_t>(r) * k;
+        double sum = 0.0;
+        for (int c = 0; c < k; ++c) {
+          sum += inv_row[c] * g_col[c];
+        }
+        p_col[r] = sum;
+      }
+    }
+  } else {
     const char no_transpose = 'N';
     const double one = 1.0;
     const double zero = 0.0;
@@ -616,43 +641,37 @@ static void residual_candidate_statistics(
       &no_transpose,
       &no_transpose,
       &k,
-      &p,
+      &m,
       &k,
       &one,
-      inverse_column_major.data(),
+      const_cast<double*>(inverse.data()),
       &k,
-      selected_cross.data(),
+      ws.selected_cross.data(),
       &k,
       &zero,
-      projection.data(),
+      ws.active_projection.data(),
       &k FCONE FCONE
     );
   }
 
-  for (int regulator = 0; regulator < p; ++regulator) {
-    if (!allowed[regulator] || used[regulator]) {
-      continue;
-    }
+  for (int pos = 0; pos < m; ++pos) {
+    const int regulator = active_list[pos];
+    const double* g_col = ws.selected_cross.data() + static_cast<size_t>(pos) * k;
+    const double* p_col = ws.active_projection.data() + static_cast<size_t>(pos) * k;
     double this_cross = xty[regulator];
-    double this_variance =
-      gram[static_cast<size_t>(regulator) * p + regulator];
+    const double diag = ws.diag_active[pos];
+    double this_variance = diag;
     for (int index = 0; index < k; ++index) {
-      const double gram_value =
-        gram[static_cast<size_t>(regulator) * p + subset[index]];
-      this_cross -= gram_value * beta[index];
-      this_variance -= gram_value *
-        projection[static_cast<size_t>(regulator) * k + index];
+      this_cross -= g_col[index] * beta[index];
+      this_variance -= g_col[index] * p_col[index];
     }
-    const double variance_tolerance = 1e-10 * std::max(
-      1.0,
-      std::fabs(gram[static_cast<size_t>(regulator) * p + regulator])
-    );
-    residual_variance[regulator] = this_variance;
-    residual_cross[regulator] = this_cross;
+    const double variance_tolerance = 1e-10 * std::max(1.0, std::fabs(diag));
+    ws.outside_variance[pos] = this_variance;
+    ws.outside_cross[pos] = this_cross;
     if (this_variance <= variance_tolerance || !R_finite(this_variance)) {
       continue;
     }
-    valid[regulator] = 1;
+    ws.outside_valid[pos] = 1;
   }
 }
 
@@ -666,25 +685,28 @@ static void residual_candidate_statistics(
   if (rows <= 0 || columns <= 0) {
     return;
   }
+  const char uplo = 'U';
   const char transpose = 'T';
-  const char no_transpose = 'N';
   const double one = 1.0;
   const double zero = 0.0;
-  F77_CALL(dgemm)(
+  F77_CALL(dsyrk)(
+    &uplo,
     &transpose,
-    &no_transpose,
-    &columns,
     &columns,
     &rows,
     &one,
-    matrix.data(),
-    &rows,
     matrix.data(),
     &rows,
     &zero,
     result.data(),
     &columns FCONE FCONE
   );
+  for (int col = 0; col < columns; ++col) {
+    for (int row = 0; row < col; ++row) {
+      result[static_cast<size_t>(row) * columns + col] =
+        result[static_cast<size_t>(col) * columns + row];
+    }
+  }
 }
 
 [[maybe_unused]] static void accumulate_weighted_crossproducts(
@@ -705,24 +727,28 @@ static void residual_candidate_statistics(
     }
   }
 
+  const char uplo = 'U';
   const char transpose = 'T';
   const char no_transpose = 'N';
   const double one = 1.0;
-  F77_CALL(dgemm)(
+  F77_CALL(dsyrk)(
+    &uplo,
     &transpose,
-    &no_transpose,
-    &columns,
     &columns,
     &rows,
     &one,
-    predictors.data(),
-    &rows,
     predictors.data(),
     &rows,
     &one,
     predictor_gram.data(),
     &columns FCONE FCONE
   );
+  for (int col = 0; col < columns; ++col) {
+    for (int row = 0; row < col; ++row) {
+      predictor_gram[static_cast<size_t>(row) * columns + col] =
+        predictor_gram[static_cast<size_t>(col) * columns + row];
+    }
+  }
 
   F77_CALL(dgemm)(
     &transpose,
@@ -750,32 +776,455 @@ static void residual_candidate_statistics(
   }
 }
 
-static double subset_sse(
-    const std::vector<double>& gram,
+static double subset_sse_view(
+    const GramView& gram,
     const std::vector<double>& xty,
     const std::vector<int>& subset,
     const std::vector<double>& beta,
-    double y_ss,
-    int p
+    double y_ss
 ) {
   double explained = 0.0;
-  for (int i = 0; i < static_cast<int>(subset.size()); ++i) {
+  const int s = static_cast<int>(subset.size());
+  for (int i = 0; i < s; ++i) {
     explained += 2.0 * beta[i] * xty[subset[i]];
-    for (int j = 0; j < static_cast<int>(subset.size()); ++j) {
-      explained -= beta[i] * beta[j] * gram[static_cast<size_t>(subset[i]) * p + subset[j]];
+    for (int j = 0; j < s; ++j) {
+      explained -= beta[i] * beta[j] * gram(subset[i], subset[j]);
     }
   }
-  const double sse = y_ss - explained;
-  return std::max(0.0, sse);
+  return std::max(0.0, y_ss - explained);
 }
 
-static double subset_bic(double sse, int support_size, int n_obs) {
+static inline double subset_bic(
+    double sse,
+    int support_size,
+    int n_obs,
+    int n_candidates = 0,
+    double ebic_gamma = 0.0
+) {
   const double n = static_cast<double>(std::max(1, n_obs));
-  return n * std::log(std::max(sse / n, 1e-12)) +
+  double val = n * std::log(std::max(sse / n, 1e-12)) +
     static_cast<double>(support_size) * std::log(n);
+  if (ebic_gamma > 0.0 && support_size > 0 && n_candidates >= support_size && n_candidates > 1) {
+    const double lchoose = std::lgamma(static_cast<double>(n_candidates + 1)) -
+      std::lgamma(static_cast<double>(support_size + 1)) -
+      std::lgamma(static_cast<double>(n_candidates - support_size + 1));
+    val += 2.0 * ebic_gamma * lchoose;
+  }
+  return val;
 }
 
-static TargetFit fit_target_greedy_from_gram(
+static TargetFit fit_target_greedy_from_gram_view_ws(
+    const GramView& gram,
+    const std::vector<double>& xty,
+    const std::vector<char>& allowed,
+    int target,
+    int p,
+    int n_obs,
+    int max_support,
+    double min_improvement,
+    double y_ss,
+    GreedyWorkspace& ws,
+    double ebic_gamma = 0.0
+) {
+  TargetFit out;
+  out.coefficient.assign(p, 0.0);
+  ws.eligible.clear();
+  ws.g_elig.clear();
+  for (int r = 0; r < p; ++r) {
+    if (allowed[r] && r != target) {
+      ws.eligible.push_back(r);
+      ws.g_elig.push_back(gram.global_idx(r));
+    }
+  }
+  const int n_candidates = static_cast<int>(ws.eligible.size());
+  const double baseline_bic = subset_bic(y_ss, 0, n_obs, n_candidates, ebic_gamma);
+  out.rss = y_ss;
+  out.bic = baseline_bic;
+  if (y_ss <= 0.0 || max_support <= 0 || n_obs < 2 || n_candidates == 0) {
+    return out;
+  }
+
+  ws.selected.clear();
+  ws.used_pos.assign(n_candidates, 0);
+  ws.res_var.resize(n_candidates);
+  ws.res_cross.resize(n_candidates);
+  ws.diag_vals.resize(n_candidates);
+  const int* elig_ptr = ws.eligible.data();
+  const int* gelig_ptr = ws.g_elig.data();
+  double* rvar_ptr = ws.res_var.data();
+  double* rcross_ptr = ws.res_cross.data();
+  double* diag_ptr = ws.diag_vals.data();
+  for (int pos = 0; pos < n_candidates; ++pos) {
+    const int r = elig_ptr[pos];
+    const double d = gram(r, r);
+    diag_ptr[pos] = d;
+    rvar_ptr[pos] = d;
+    rcross_ptr[pos] = xty[r];
+  }
+
+  int q_cap = std::min(max_support, 16);
+  const size_t need_init = static_cast<size_t>(q_cap) * n_candidates;
+  if (ws.q_buf.size() < need_init) {
+    ws.q_buf.resize(need_init);
+  }
+  ws.z_y.clear();
+  ws.w_buf.clear();
+  double z_y_norm2 = 0.0;
+
+  double path_sse = y_ss;
+  double path_bic = baseline_bic;
+  double best_path_bic = baseline_bic;
+  ws.best_path_selected.clear();
+  const double forward_bic_tolerance = 1e-10;
+
+  for (int step = 0; step < max_support; ++step) {
+    int best_pos = -1;
+    double best_sse = path_sse;
+    for (int pos = 0; pos < n_candidates; ++pos) {
+      if (ws.used_pos[pos]) continue;
+      const double rv = rvar_ptr[pos];
+      const double tol = 1e-10 * std::max(1.0, std::fabs(diag_ptr[pos]));
+      if (!R_finite(rv) || rv <= tol) continue;
+      const double rc = rcross_ptr[pos];
+      const double sse = std::max(0.0, path_sse - (rc * rc) / rv);
+      if (sse >= path_sse - min_improvement) {
+        continue;
+      }
+      const double tie_tolerance = 1e-12 * (1.0 + std::fabs(best_sse));
+      if (best_pos < 0 || sse < best_sse - tie_tolerance ||
+          (std::fabs(sse - best_sse) <= tie_tolerance && elig_ptr[pos] < elig_ptr[best_pos])) {
+        best_sse = sse;
+        best_pos = pos;
+      }
+    }
+
+    if (best_pos < 0) {
+      break;
+    }
+    const int s = static_cast<int>(ws.selected.size());
+    const double cand_bic = subset_bic(best_sse, s + 1, n_obs, n_candidates, ebic_gamma);
+    const double current_tol = forward_bic_tolerance * (1.0 + std::fabs(path_bic));
+    if (cand_bic >= path_bic - current_tol) {
+      break;
+    }
+
+    const int a_reg = elig_ptr[best_pos];
+    const double schur = rvar_ptr[best_pos];
+    const double tol = 1e-10 * std::max(1.0, std::fabs(diag_ptr[best_pos]));
+    if (!R_finite(schur) || schur <= tol) {
+      break;
+    }
+    const double inv_l = 1.0 / std::sqrt(schur);
+    const double z_new = rcross_ptr[best_pos] * inv_l;
+
+    if (s >= q_cap) {
+      q_cap = std::min(max_support, q_cap * 2);
+      ws.q_buf.resize(static_cast<size_t>(q_cap) * n_candidates);
+    }
+
+    ws.w_buf.resize(s);
+    for (int t = 0; t < s; ++t) {
+      ws.w_buf[t] = ws.q_buf[static_cast<size_t>(t) * n_candidates + best_pos];
+    }
+
+    ws.selected.push_back(a_reg);
+    ws.used_pos[best_pos] = 1;
+    ws.z_y.push_back(z_new);
+    z_y_norm2 += z_new * z_new;
+
+    double* row_s = ws.q_buf.data() + static_cast<size_t>(s) * n_candidates;
+    if (gram.sym) {
+      const double* col_a = gram.col_ptr(a_reg);
+      for (int pos = 0; pos < n_candidates; ++pos) {
+        row_s[pos] = col_a[gelig_ptr[pos]];
+      }
+    } else {
+      for (int pos = 0; pos < n_candidates; ++pos) {
+        row_s[pos] = gram(elig_ptr[pos], a_reg);
+      }
+    }
+    for (int t = 0; t < s; ++t) {
+      const double wt = ws.w_buf[t];
+      if (wt == 0.0) continue;
+      const double* qt = ws.q_buf.data() + static_cast<size_t>(t) * n_candidates;
+      for (int pos = 0; pos < n_candidates; ++pos) {
+        row_s[pos] -= wt * qt[pos];
+      }
+    }
+    for (int pos = 0; pos < n_candidates; ++pos) {
+      const double qv = row_s[pos] * inv_l;
+      row_s[pos] = qv;
+      rvar_ptr[pos] -= qv * qv;
+      rcross_ptr[pos] -= qv * z_new;
+    }
+
+    path_sse = std::max(0.0, y_ss - z_y_norm2);
+    path_bic = subset_bic(path_sse, s + 1, n_obs, n_candidates, ebic_gamma);
+    if (path_bic < best_path_bic) {
+      best_path_bic = path_bic;
+      ws.best_path_selected = ws.selected;
+    }
+  }
+
+  if (ws.best_path_selected.empty()) {
+    return out;
+  }
+
+  ws.current_support = ws.best_path_selected;
+  std::sort(ws.current_support.begin(), ws.current_support.end());
+  if (!fit_subset_coefficients_view_ws(gram, xty, ws.current_support, ws.current_beta, ws, &ws.current_lower)) {
+    return out;
+  }
+  double current_sse = subset_sse_view(gram, xty, ws.current_support, ws.current_beta, y_ss);
+  double current_bic = subset_bic(current_sse, static_cast<int>(ws.current_support.size()), n_obs, n_candidates, ebic_gamma);
+  const double bic_tolerance = 1e-10;
+  ws.last_inverse.clear();
+  ws.current_used.assign(p, 0);
+
+  while (true) {
+    ws.best_support = ws.current_support;
+    ws.best_beta = ws.current_beta;
+    double best_sse = current_sse;
+    double best_bic = current_bic;
+    bool best_beta_valid = true;
+
+    const int support_size = static_cast<int>(ws.current_support.size());
+    std::fill(ws.current_used.begin(), ws.current_used.end(), 0);
+    for (int regulator : ws.current_support) {
+      ws.current_used[regulator] = 1;
+    }
+    if (!ws.current_lower.empty()) {
+      cholesky_invert_from_lower_ws(ws.current_lower, support_size, ws.current_inverse, ws.chol_linv);
+    } else if (!invert_subset_gram_spd_view(gram, ws.current_support, ws.current_inverse)) {
+      if (!invert_subset_gram_view(gram, ws.current_support, ws.current_inverse)) {
+        break;
+      }
+    }
+
+    ws.active_list.clear();
+    for (int r : ws.eligible) {
+      if (!ws.current_used[r]) {
+        ws.active_list.push_back(r);
+      }
+    }
+    const int m_active = static_cast<int>(ws.active_list.size());
+
+    residual_candidate_statistics_view(
+      gram,
+      xty,
+      ws.current_support,
+      ws.current_beta,
+      ws.current_inverse,
+      ws.active_list,
+      ws
+    );
+
+    const double current_tol_main = bic_tolerance * (1.0 + std::fabs(current_bic));
+
+    auto consider_scored = [&](std::vector<int>& trial_sup, double trial_sse) {
+      std::sort(trial_sup.begin(), trial_sup.end());
+      const double trial_bic = subset_bic(
+        trial_sse,
+        static_cast<int>(trial_sup.size()),
+        n_obs,
+        n_candidates,
+        ebic_gamma
+      );
+      if (trial_bic >= current_bic - current_tol_main) {
+        return;
+      }
+      const double best_tol = bic_tolerance * (1.0 + std::fabs(best_bic));
+      if (trial_bic < best_bic - best_tol ||
+          (std::fabs(trial_bic - best_bic) <= best_tol &&
+           trial_sup < ws.best_support)) {
+        ws.best_support.swap(trial_sup);
+        best_sse = trial_sse;
+        best_bic = trial_bic;
+        best_beta_valid = false;
+      }
+    };
+
+    auto score_is_competitive = [&](double trial_bic) {
+      if (trial_bic >= current_bic - current_tol_main) {
+        return false;
+      }
+      const double best_tol = bic_tolerance * (1.0 + std::fabs(best_bic));
+      return trial_bic <= best_bic + best_tol;
+    };
+
+    ws.removal_sse.assign(support_size, current_sse);
+    ws.removal_variance.assign(support_size, 0.0);
+    for (int remove = 0; remove < support_size; ++remove) {
+      const double inverse_diagonal =
+        ws.current_inverse[static_cast<size_t>(remove) * support_size + remove];
+      if (inverse_diagonal <= 0.0 || !R_finite(inverse_diagonal)) {
+        continue;
+      }
+      const double residual_variance = 1.0 / inverse_diagonal;
+      ws.removal_variance[remove] = residual_variance;
+      const double r_sse = std::max(
+        0.0,
+        current_sse + ws.current_beta[remove] * ws.current_beta[remove] * residual_variance
+      );
+      ws.removal_sse[remove] = r_sse;
+      const double trial_bic = subset_bic(r_sse, support_size - 1, n_obs, n_candidates, ebic_gamma);
+      if (!score_is_competitive(trial_bic)) {
+        continue;
+      }
+      ws.trial_support = ws.current_support;
+      ws.trial_support.erase(ws.trial_support.begin() + remove);
+      consider_scored(ws.trial_support, r_sse);
+    }
+
+    if (support_size < max_support) {
+      for (int pos = 0; pos < m_active; ++pos) {
+        if (!ws.outside_valid[pos]) continue;
+        const double trial_sse = std::max(
+          0.0,
+          current_sse - ws.outside_cross[pos] * ws.outside_cross[pos] / ws.outside_variance[pos]
+        );
+        const double trial_bic = subset_bic(trial_sse, support_size + 1, n_obs, n_candidates, ebic_gamma);
+        if (!score_is_competitive(trial_bic)) {
+          continue;
+        }
+        ws.trial_support = ws.current_support;
+        ws.trial_support.push_back(ws.active_list[pos]);
+        consider_scored(ws.trial_support, trial_sse);
+      }
+    }
+
+    if (support_size > 0 && m_active > 0) {
+      double swap_sse_ceiling = current_sse;
+      const double* rem_var_ptr = ws.removal_variance.data();
+      const double* rem_sse_ptr = ws.removal_sse.data();
+      const double* cur_beta_ptr = ws.current_beta.data();
+      for (int pos = 0; pos < m_active; ++pos) {
+        const int regulator = ws.active_list[pos];
+        const double out_v = ws.outside_variance[pos];
+        const double out_c = ws.outside_cross[pos];
+        const double trial_variance_tolerance = 1e-10 * std::max(1.0, std::fabs(ws.diag_active[pos]));
+        const double* proj_ptr = ws.active_projection.data() + static_cast<size_t>(pos) * support_size;
+        for (int remove = 0; remove < support_size; ++remove) {
+          const double removed_variance = rem_var_ptr[remove];
+          if (removed_variance <= 0.0) continue;
+          const double removed_projection = proj_ptr[remove];
+          const double pv = removed_projection * removed_variance;
+          const double trial_variance = out_v + removed_projection * pv;
+          if (trial_variance <= trial_variance_tolerance || !R_finite(trial_variance)) {
+            continue;
+          }
+          const double trial_cross = out_c + cur_beta_ptr[remove] * pv;
+          const double trial_sse = std::max(0.0, rem_sse_ptr[remove] - trial_cross * trial_cross / trial_variance);
+          if (trial_sse >= swap_sse_ceiling) {
+            continue;
+          }
+          const double trial_bic = subset_bic(trial_sse, support_size, n_obs, n_candidates, ebic_gamma);
+          if (!score_is_competitive(trial_bic)) {
+            continue;
+          }
+          ws.trial_support = ws.current_support;
+          ws.trial_support[remove] = regulator;
+          consider_scored(ws.trial_support, trial_sse);
+          if (static_cast<int>(ws.best_support.size()) == support_size &&
+              best_sse < swap_sse_ceiling) {
+            swap_sse_ceiling = best_sse * (1.0 + 1e-9) + 1e-12;
+          }
+        }
+      }
+    }
+
+    if (ws.best_support == ws.current_support) {
+      ws.last_inverse.swap(ws.current_inverse);
+      break;
+    }
+    if (!best_beta_valid) {
+      if (!fit_subset_coefficients_view_ws(gram, xty, ws.best_support, ws.best_beta, ws, &ws.current_lower)) {
+        ws.last_inverse.swap(ws.current_inverse);
+        break;
+      }
+      best_sse = subset_sse_view(gram, xty, ws.best_support, ws.best_beta, y_ss);
+      best_bic = subset_bic(best_sse, static_cast<int>(ws.best_support.size()), n_obs, n_candidates, ebic_gamma);
+      if (best_bic >= current_bic - current_tol_main) {
+        ws.last_inverse.swap(ws.current_inverse);
+        break;
+      }
+    } else {
+      ws.current_lower.clear();
+    }
+    ws.current_support.swap(ws.best_support);
+    ws.current_beta.swap(ws.best_beta);
+    current_sse = best_sse;
+    current_bic = best_bic;
+  }
+
+  const double deletion_bic_tolerance = 1e-8;
+  bool have_valid_inverse = !ws.last_inverse.empty();
+  while (!ws.current_support.empty()) {
+    if (have_valid_inverse) {
+      ws.current_inverse.swap(ws.last_inverse);
+      have_valid_inverse = false;
+    } else if (!invert_subset_gram_spd_view(gram, ws.current_support, ws.current_inverse)) {
+      if (!invert_subset_gram_view(gram, ws.current_support, ws.current_inverse)) {
+        break;
+      }
+    }
+    const int support_size = static_cast<int>(ws.current_support.size());
+    ws.best_support = ws.current_support;
+    double best_sse = current_sse;
+    double best_bic = current_bic;
+    for (int remove = 0; remove < support_size; ++remove) {
+      const double inverse_diagonal = ws.current_inverse[
+        static_cast<size_t>(remove) * support_size + remove
+      ];
+      if (inverse_diagonal <= 0.0 || !R_finite(inverse_diagonal)) {
+        continue;
+      }
+      const double trial_sse = std::max(
+        0.0,
+        current_sse + ws.current_beta[remove] * ws.current_beta[remove] / inverse_diagonal
+      );
+      const double trial_bic = subset_bic(trial_sse, support_size - 1, n_obs, n_candidates, ebic_gamma);
+      const double current_tol = deletion_bic_tolerance * (1.0 + std::fabs(current_bic));
+      if (trial_bic >= current_bic - current_tol) {
+        continue;
+      }
+      ws.trial_support = ws.current_support;
+      ws.trial_support.erase(ws.trial_support.begin() + remove);
+      const double best_tol = deletion_bic_tolerance * (1.0 + std::fabs(best_bic));
+      if (ws.best_support == ws.current_support || trial_bic < best_bic - best_tol ||
+          (std::fabs(trial_bic - best_bic) <= best_tol &&
+           ws.trial_support < ws.best_support)) {
+        ws.best_support.swap(ws.trial_support);
+        best_sse = trial_sse;
+        best_bic = trial_bic;
+      }
+    }
+    if (ws.best_support == ws.current_support) {
+      ws.last_inverse.swap(ws.current_inverse);
+      break;
+    }
+    if (!fit_subset_coefficients_view_ws(gram, xty, ws.best_support, ws.best_beta, ws)) {
+      ws.last_inverse.swap(ws.current_inverse);
+      break;
+    }
+    ws.current_support.swap(ws.best_support);
+    ws.current_beta.swap(ws.best_beta);
+    current_sse = best_sse;
+    current_bic = best_bic;
+  }
+
+  for (int idx = 0; idx < static_cast<int>(ws.current_support.size()); ++idx) {
+    out.coefficient[ws.current_support[idx]] = ws.current_beta[idx];
+  }
+  out.r2 = std::max(0.0, 1.0 - current_sse / y_ss);
+  out.rss = current_sse;
+  out.bic = current_bic;
+  out.support = ws.current_support;
+  out.support_inverse = ws.last_inverse;
+  return out;
+}
+
+inline TargetFit fit_target_greedy_from_gram(
     const std::vector<double>& gram,
     const std::vector<double>& xty,
     const std::vector<char>& allowed,
@@ -784,440 +1233,26 @@ static TargetFit fit_target_greedy_from_gram(
     int n_obs,
     int max_support,
     double min_improvement,
-    double y_ss
+    double y_ss,
+    double ebic_gamma = 0.0
 ) {
-  TargetFit out;
-  out.coefficient.assign(p, 0.0);
-  const double baseline_bic = subset_bic(y_ss, 0, n_obs);
-  out.rss = y_ss;
-  out.bic = baseline_bic;
-  if (y_ss <= 0.0 || max_support <= 0 || n_obs < 2) {
-    return out;
-  }
-
-  std::vector<int> selected;
-  std::vector<char> used(p, 0);
-  if (target >= 0 && target < p) {
-    used[target] = 1;
-  }
-  double path_sse = y_ss;
-  double path_bic = baseline_bic;
-  double best_path_bic = baseline_bic;
-  std::vector<int> best_path_selected;
-  std::vector<double> path_beta;
-  const double forward_bic_tolerance = 1e-10;
-
-  InversePathCache path_cache;
-  for (int step = 0; step < max_support; ++step) {
-    std::vector<double> path_inverse;
-    if (!invert_subset_gram(gram, selected, p, path_inverse, &path_cache)) {
-      break;
-    }
-    std::vector<double> path_projection;
-    std::vector<double> path_variance;
-    std::vector<double> path_cross;
-    std::vector<char> path_valid;
-    residual_candidate_statistics(
-      gram,
-      xty,
-      selected,
-      path_beta,
-      path_inverse,
-      allowed,
-      used,
-      p,
-      path_projection,
-      path_variance,
-      path_cross,
-      path_valid
-    );
-    int best_regulator = -1;
-    double best_sse = path_sse;
-    for (int regulator = 0; regulator < p; ++regulator) {
-      if (!path_valid[regulator]) {
-        continue;
-      }
-      const double sse = std::max(
-        0.0,
-        path_sse - path_cross[regulator] * path_cross[regulator] /
-          path_variance[regulator]
-      );
-      if (sse >= path_sse - min_improvement) {
-        continue;
-      }
-      const double tie_tolerance = 1e-12 * (1.0 + std::fabs(best_sse));
-      if (best_regulator < 0 || sse < best_sse - tie_tolerance ||
-          (std::fabs(sse - best_sse) <= tie_tolerance && regulator < best_regulator)) {
-        best_sse = sse;
-        best_regulator = regulator;
-      }
-    }
-    if (best_regulator < 0) {
-      break;
-    }
-    std::vector<int> candidate_selected = selected;
-    candidate_selected.push_back(best_regulator);
-    std::vector<double> candidate_beta;
-    if (!fit_subset_coefficients(
-      gram,
-      xty,
-      candidate_selected,
-      p,
-      candidate_beta
-    )) {
-      break;
-    }
-    best_sse = subset_sse(
-      gram,
-      xty,
-      candidate_selected,
-      candidate_beta,
-      y_ss,
-      p
-    );
-    if (best_sse >= path_sse - min_improvement) {
-      break;
-    }
-    const double candidate_bic = subset_bic(
-      best_sse,
-      static_cast<int>(candidate_selected.size()),
-      n_obs
-    );
-    const double current_tolerance = forward_bic_tolerance *
-      (1.0 + std::fabs(path_bic));
-    if (candidate_bic >= path_bic - current_tolerance) {
-      break;
-    }
-    selected.swap(candidate_selected);
-    path_beta.swap(candidate_beta);
-    used[best_regulator] = 1;
-    path_sse = best_sse;
-    path_bic = candidate_bic;
-
-    if (path_bic < best_path_bic) {
-      best_path_bic = path_bic;
-      best_path_selected = selected;
-    }
-  }
-
-  if (best_path_selected.empty()) {
-    return out;
-  }
-
-  std::vector<int> current_support = best_path_selected;
-  std::sort(current_support.begin(), current_support.end());
-  std::vector<double> current_beta;
-  if (!fit_subset_coefficients(gram, xty, current_support, p, current_beta)) {
-    return out;
-  }
-  double current_sse = subset_sse(
-    gram,
-    xty,
-    current_support,
-    current_beta,
-    y_ss,
-    p
+  GreedyWorkspace ws;
+  return fit_target_greedy_from_gram_view_ws(
+    GramView(gram.data(), p, nullptr, true),
+    xty, allowed, target, p, n_obs, max_support, min_improvement, y_ss, ws, ebic_gamma
   );
-  double current_bic = subset_bic(
-    current_sse,
-    static_cast<int>(current_support.size()),
-    n_obs
-  );
-  const double bic_tolerance = 1e-10;
-
-  while (true) {
-    std::vector<int> best_support = current_support;
-    std::vector<double> best_beta = current_beta;
-    double best_sse = current_sse;
-    double best_bic = current_bic;
-    bool best_beta_valid = true;
-
-    const int support_size = static_cast<int>(current_support.size());
-    std::vector<char> current_used(p, 0);
-    for (int regulator : current_support) {
-      current_used[regulator] = 1;
-    }
-    std::vector<double> current_inverse;
-    if (!invert_subset_gram(
-      gram,
-      current_support,
-      p,
-      current_inverse
-    )) {
-      break;
-    }
-    std::vector<double> outside_projection;
-    std::vector<double> outside_variance;
-    std::vector<double> outside_cross;
-    std::vector<char> outside_valid;
-    residual_candidate_statistics(
-      gram,
-      xty,
-      current_support,
-      current_beta,
-      current_inverse,
-      allowed,
-      current_used,
-      p,
-      outside_projection,
-      outside_variance,
-      outside_cross,
-      outside_valid
-    );
-
-    const auto consider_scored = [
-      &best_support,
-      &best_sse,
-      &best_bic,
-      &best_beta_valid,
-      current_bic,
-      bic_tolerance,
-      n_obs
-    ](std::vector<int> trial_support, double trial_sse) {
-      std::sort(trial_support.begin(), trial_support.end());
-      const double trial_bic = subset_bic(
-        trial_sse,
-        static_cast<int>(trial_support.size()),
-        n_obs
-      );
-      const double current_tol = bic_tolerance * (1.0 + std::fabs(current_bic));
-      if (trial_bic >= current_bic - current_tol) {
-        return;
-      }
-      const double best_tol = bic_tolerance * (1.0 + std::fabs(best_bic));
-      if (trial_bic < best_bic - best_tol ||
-          (std::fabs(trial_bic - best_bic) <= best_tol &&
-           trial_support < best_support)) {
-        best_support.swap(trial_support);
-        best_sse = trial_sse;
-        best_bic = trial_bic;
-        best_beta_valid = false;
-      }
-    };
-
-    const auto score_is_competitive = [
-      &best_bic,
-      current_bic,
-      bic_tolerance
-    ](double trial_bic) {
-      const double current_tol = bic_tolerance * (1.0 + std::fabs(current_bic));
-      if (trial_bic >= current_bic - current_tol) {
-        return false;
-      }
-      const double best_tol = bic_tolerance * (1.0 + std::fabs(best_bic));
-      return trial_bic <= best_bic + best_tol;
-    };
-
-    std::vector<double> removal_sse(support_size, current_sse);
-    std::vector<double> removal_variance(support_size, 0.0);
-    for (int remove = 0; remove < support_size; ++remove) {
-      const double inverse_diagonal =
-        current_inverse[static_cast<size_t>(remove) * support_size + remove];
-      if (inverse_diagonal <= 0.0 || !R_finite(inverse_diagonal)) {
-        continue;
-      }
-      const double residual_variance = 1.0 / inverse_diagonal;
-      removal_variance[remove] = residual_variance;
-      removal_sse[remove] = std::max(
-        0.0,
-        current_sse + current_beta[remove] * current_beta[remove] *
-          residual_variance
-      );
-      const double trial_bic = subset_bic(
-        removal_sse[remove],
-        support_size - 1,
-        n_obs
-      );
-      if (!score_is_competitive(trial_bic)) {
-        continue;
-      }
-      std::vector<int> trial = current_support;
-      trial.erase(trial.begin() + remove);
-      consider_scored(trial, removal_sse[remove]);
-    }
-
-    if (support_size < max_support) {
-      for (int regulator = 0; regulator < p; ++regulator) {
-        if (!outside_valid[regulator]) {
-          continue;
-        }
-        const double trial_sse = std::max(
-          0.0,
-          current_sse - outside_cross[regulator] * outside_cross[regulator] /
-            outside_variance[regulator]
-        );
-        const double trial_bic = subset_bic(
-          trial_sse,
-          support_size + 1,
-          n_obs
-        );
-        if (!score_is_competitive(trial_bic)) {
-          continue;
-        }
-        std::vector<int> trial = current_support;
-        trial.push_back(regulator);
-        consider_scored(trial, trial_sse);
-      }
-    }
-
-    if (support_size > 0) {
-      for (int remove = 0; remove < support_size; ++remove) {
-        const double removed_variance = removal_variance[remove];
-        if (removed_variance <= 0.0) {
-          continue;
-        }
-        for (int regulator = 0; regulator < p; ++regulator) {
-          if (!allowed[regulator] || current_used[regulator]) {
-            continue;
-          }
-          const double removed_projection = outside_projection[
-            static_cast<size_t>(regulator) * support_size + remove
-          ];
-          const double trial_variance = outside_variance[regulator] +
-            removed_projection * removed_projection * removed_variance;
-          const double trial_variance_tolerance = 1e-10 * std::max(
-            1.0,
-            std::fabs(gram[static_cast<size_t>(regulator) * p + regulator])
-          );
-          if (trial_variance <= trial_variance_tolerance ||
-              !R_finite(trial_variance)) {
-            continue;
-          }
-          const double trial_cross = outside_cross[regulator] +
-            current_beta[remove] * removed_projection * removed_variance;
-          const double trial_sse = std::max(
-            0.0,
-            removal_sse[remove] - trial_cross * trial_cross / trial_variance
-          );
-          if (trial_sse >= current_sse) {
-            continue;
-          }
-          const double trial_bic = subset_bic(
-            trial_sse,
-            support_size,
-            n_obs
-          );
-          if (!score_is_competitive(trial_bic)) {
-            continue;
-          }
-          std::vector<int> trial = current_support;
-          trial[remove] = regulator;
-          consider_scored(trial, trial_sse);
-        }
-      }
-    }
-
-    if (best_support == current_support) {
-      break;
-    }
-    if (!best_beta_valid) {
-      if (!fit_subset_coefficients(
-        gram,
-        xty,
-        best_support,
-        p,
-        best_beta
-      )) {
-        break;
-      }
-      best_sse = subset_sse(
-        gram,
-        xty,
-        best_support,
-        best_beta,
-        y_ss,
-        p
-      );
-      best_bic = subset_bic(
-        best_sse,
-        static_cast<int>(best_support.size()),
-        n_obs
-      );
-      const double current_tol = bic_tolerance *
-        (1.0 + std::fabs(current_bic));
-      if (best_bic >= current_bic - current_tol) {
-        break;
-      }
-    }
-    current_support.swap(best_support);
-    current_beta.swap(best_beta);
-    current_sse = best_sse;
-    current_bic = best_bic;
-  }
-
-  const double deletion_bic_tolerance = 1e-8;
-  while (!current_support.empty()) {
-    std::vector<double> current_inverse;
-    if (!invert_subset_gram(gram, current_support, p, current_inverse)) {
-      break;
-    }
-    const int support_size = static_cast<int>(current_support.size());
-    std::vector<int> best_support = current_support;
-    double best_sse = current_sse;
-    double best_bic = current_bic;
-    for (int remove = 0; remove < support_size; ++remove) {
-      const double inverse_diagonal = current_inverse[
-        static_cast<size_t>(remove) * support_size + remove
-      ];
-      if (inverse_diagonal <= 0.0 || !R_finite(inverse_diagonal)) {
-        continue;
-      }
-      const double trial_sse = std::max(
-        0.0,
-        current_sse + current_beta[remove] * current_beta[remove] /
-          inverse_diagonal
-      );
-      const double trial_bic = subset_bic(trial_sse, support_size - 1, n_obs);
-      const double current_tol = deletion_bic_tolerance *
-        (1.0 + std::fabs(current_bic));
-      if (trial_bic >= current_bic - current_tol) {
-        continue;
-      }
-      std::vector<int> trial_support = current_support;
-      trial_support.erase(trial_support.begin() + remove);
-      const double best_tol = deletion_bic_tolerance *
-        (1.0 + std::fabs(best_bic));
-      if (best_support == current_support || trial_bic < best_bic - best_tol ||
-          (std::fabs(trial_bic - best_bic) <= best_tol &&
-           trial_support < best_support)) {
-        best_support.swap(trial_support);
-        best_sse = trial_sse;
-        best_bic = trial_bic;
-      }
-    }
-    if (best_support == current_support) {
-      break;
-    }
-    std::vector<double> best_beta;
-    if (!fit_subset_coefficients(gram, xty, best_support, p, best_beta)) {
-      break;
-    }
-    current_support.swap(best_support);
-    current_beta.swap(best_beta);
-    current_sse = best_sse;
-    current_bic = best_bic;
-  }
-
-  for (int idx = 0; idx < static_cast<int>(current_support.size()); ++idx) {
-    out.coefficient[current_support[idx]] = current_beta[idx];
-  }
-  out.r2 = std::max(0.0, 1.0 - current_sse / y_ss);
-  out.rss = current_sse;
-  out.bic = current_bic;
-  out.support = current_support;
-  return out;
 }
 
 static inline double selected_deletion_delta_bic(
     double beta, double inverse_diagonal, const TargetFit& fit,
-    int selected_count, int n_obs
+    int selected_count, int n_obs, int n_candidates = 0, double ebic_gamma = 0.0
 ) {
   if (!R_finite(beta) || beta == 0.0 ||
       !R_finite(inverse_diagonal) || inverse_diagonal <= 0.0) {
     stop("Invalid selected coefficient or inverse Gram diagonal.");
   }
   const double removed_rss = fit.rss + beta * beta / inverse_diagonal;
-  const double delta = subset_bic(removed_rss, selected_count - 1, n_obs) - fit.bic;
+  const double delta = subset_bic(removed_rss, selected_count - 1, n_obs, n_candidates, ebic_gamma) - fit.bic;
   const double tolerance = 1e-8 * (1.0 + std::fabs(fit.bic));
   if (delta < -tolerance) {
     stop("Selected support is not deletion-local-optimal.");

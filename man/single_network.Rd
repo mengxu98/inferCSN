@@ -44,9 +44,8 @@ or \code{L0L2} penalty.}
 \item{...}{Arguments passed to the method.}
 }
 \value{
-A data frame with regulator, target, and weight columns. Greedy-L0
-returns selected edges. L0Learn retains the original per-regulator coefficients,
-including zeros; [inferCSN()] removes zero weights from the complete network.
+A data frame containing only selected edges for the requested target.
+The data frame has three columns: regulator, target, and weight.
 }
 \description{
 Construct network for single target gene
