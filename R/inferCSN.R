@@ -11,6 +11,8 @@
 #' @param lag_fraction Fractional lag used when `lag_steps` is `NULL`.
 #' @param lag_steps Optional integer lag. L0Learn centers and scales lagged
 #'   expression within each branch and defaults to fitting without an intercept.
+#' @param ebic_gamma Non-negative Extended BIC penalty weight (`0` uses standard
+#'   BIC).
 #' @param cores Number of inference workers.
 #' @param verbose Whether to report progress.
 #' @param method `greedy_l0` (default), or L0Learn with the `L0`, `L0L1`,
@@ -33,6 +35,7 @@ methods::setGeneric(
     max_support_size = NULL,
     lag_fraction = 0.05,
     lag_steps = NULL,
+    ebic_gamma = 0,
     cores = 1,
     verbose = TRUE,
     method = c("greedy_l0", "L0", "L0L1", "L0L2"),
@@ -42,7 +45,7 @@ methods::setGeneric(
   }
 )
 
-infercsn_method <- function(
+infer_matrix_method <- function(
   object,
   pseudotime = NULL,
   regulators = NULL,
@@ -50,6 +53,7 @@ infercsn_method <- function(
   max_support_size = NULL,
   lag_fraction = 0.05,
   lag_steps = NULL,
+  ebic_gamma = 0,
   cores = 1,
   verbose = TRUE,
   method = c("greedy_l0", "L0", "L0L1", "L0L2"),
@@ -58,12 +62,9 @@ infercsn_method <- function(
   method <- match.arg(method)
   dots <- list(...)
   if (identical(method, "greedy_l0") && length(dots)) {
+    unused_args <- names(dots) %|||% rep("<unnamed>", length(dots))
     thisutils::log_message(
-      sprintf(
-        "Unused matrix-inference argument%s: %s",
-        if (length(dots) == 1L) "" else "s",
-        paste(names(dots) %|||% rep("<unnamed>", length(dots)), collapse = ", ")
-      ),
+      "Unused matrix-inference argument{?s}: {.arg {unused_args}}",
       message_type = "error"
     )
   }
@@ -89,7 +90,8 @@ infercsn_method <- function(
     regulators <- validated$regulators %|||% colnames(object)
     targets <- validated$targets %|||% colnames(object)
     if (length(regulators) < 2L) {
-      thisutils::log_message("L0Learn network inference requires at least two regulators.",
+      thisutils::log_message(
+        "{.pkg L0Learn} network inference requires at least two regulators",
         message_type = "error"
       )
     }
@@ -100,14 +102,26 @@ infercsn_method <- function(
       x = targets,
       fun = function(target) {
         fit_l0learn_target(
-          object, regulators, target, parameters, method, verbose, ...
+          object,
+          regulators,
+          target,
+          parameters,
+          method,
+          verbose,
+          ...
         )
       },
-      cores = validated$cores, verbose = verbose, clean_result = TRUE
+      cores = validated$cores,
+      verbose = verbose,
+      clean_result = TRUE
     )
     network_table <- do.call(rbind, fits)
     if (is.null(network_table)) {
-      network_table <- data.frame(regulator = character(), target = character(), weight = numeric())
+      network_table <- data.frame(
+        regulator = character(),
+        target = character(),
+        weight = numeric()
+      )
     } else {
       network_table <- network_format(network_table, abs_weight = FALSE)
     }
@@ -123,6 +137,7 @@ infercsn_method <- function(
         regulators = validated$regulators,
         targets = validated$targets,
         max_support_size = validated$max_support_size,
+        ebic_gamma = as.numeric(ebic_gamma),
         cores = validated$cores
       )
     )
@@ -171,7 +186,7 @@ infercsn_method <- function(
 methods::setMethod(
   f = "inferCSN",
   signature = methods::signature(object = "matrix"),
-  definition = infercsn_method
+  definition = infer_matrix_method
 )
 
 #' @rdname inferCSN
@@ -179,5 +194,5 @@ methods::setMethod(
 methods::setMethod(
   f = "inferCSN",
   signature = methods::signature(object = "sparseMatrix"),
-  definition = infercsn_method
+  definition = infer_matrix_method
 )
