@@ -52,8 +52,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // solve_greedy_l0_batch
-List solve_greedy_l0_batch(NumericMatrix gram_matrix, NumericMatrix xty_matrix, NumericVector y_ss, List candidate_predictors, int n_obs, int max_support_size, double min_improvement);
-RcppExport SEXP _inferCSN_solve_greedy_l0_batch(SEXP gram_matrixSEXP, SEXP xty_matrixSEXP, SEXP y_ssSEXP, SEXP candidate_predictorsSEXP, SEXP n_obsSEXP, SEXP max_support_sizeSEXP, SEXP min_improvementSEXP) {
+List solve_greedy_l0_batch(NumericMatrix gram_matrix, NumericMatrix xty_matrix, NumericVector y_ss, List candidate_predictors, int n_obs, int max_support_size, double min_improvement, int cores, double ebic_gamma);
+RcppExport SEXP _inferCSN_solve_greedy_l0_batch(SEXP gram_matrixSEXP, SEXP xty_matrixSEXP, SEXP y_ssSEXP, SEXP candidate_predictorsSEXP, SEXP n_obsSEXP, SEXP max_support_sizeSEXP, SEXP min_improvementSEXP, SEXP coresSEXP, SEXP ebic_gammaSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -64,7 +64,26 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type n_obs(n_obsSEXP);
     Rcpp::traits::input_parameter< int >::type max_support_size(max_support_sizeSEXP);
     Rcpp::traits::input_parameter< double >::type min_improvement(min_improvementSEXP);
-    rcpp_result_gen = Rcpp::wrap(solve_greedy_l0_batch(gram_matrix, xty_matrix, y_ss, candidate_predictors, n_obs, max_support_size, min_improvement));
+    Rcpp::traits::input_parameter< int >::type cores(coresSEXP);
+    Rcpp::traits::input_parameter< double >::type ebic_gamma(ebic_gammaSEXP);
+    rcpp_result_gen = Rcpp::wrap(solve_greedy_l0_batch(gram_matrix, xty_matrix, y_ss, candidate_predictors, n_obs, max_support_size, min_improvement, cores, ebic_gamma));
+    return rcpp_result_gen;
+END_RCPP
+}
+// compute_fwl_tail_cpp
+List compute_fwl_tail_cpp(NumericMatrix gram_matrix, NumericMatrix xty_matrix, NumericVector y_ss, List support_indices, List candidate_predictors, int n_obs, int cores);
+RcppExport SEXP _inferCSN_compute_fwl_tail_cpp(SEXP gram_matrixSEXP, SEXP xty_matrixSEXP, SEXP y_ssSEXP, SEXP support_indicesSEXP, SEXP candidate_predictorsSEXP, SEXP n_obsSEXP, SEXP coresSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type gram_matrix(gram_matrixSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type xty_matrix(xty_matrixSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type y_ss(y_ssSEXP);
+    Rcpp::traits::input_parameter< List >::type support_indices(support_indicesSEXP);
+    Rcpp::traits::input_parameter< List >::type candidate_predictors(candidate_predictorsSEXP);
+    Rcpp::traits::input_parameter< int >::type n_obs(n_obsSEXP);
+    Rcpp::traits::input_parameter< int >::type cores(coresSEXP);
+    rcpp_result_gen = Rcpp::wrap(compute_fwl_tail_cpp(gram_matrix, xty_matrix, y_ss, support_indices, candidate_predictors, n_obs, cores));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -114,7 +133,8 @@ static const R_CallMethodDef CallEntries[] = {
     {"_inferCSN_deletion_rank_weight_cpp", (DL_FUNC) &_inferCSN_deletion_rank_weight_cpp, 3},
     {"_inferCSN_prepare_lagged_expression", (DL_FUNC) &_inferCSN_prepare_lagged_expression, 5},
     {"_inferCSN_infer_network", (DL_FUNC) &_inferCSN_infer_network, 4},
-    {"_inferCSN_solve_greedy_l0_batch", (DL_FUNC) &_inferCSN_solve_greedy_l0_batch, 7},
+    {"_inferCSN_solve_greedy_l0_batch", (DL_FUNC) &_inferCSN_solve_greedy_l0_batch, 9},
+    {"_inferCSN_compute_fwl_tail_cpp", (DL_FUNC) &_inferCSN_compute_fwl_tail_cpp, 7},
     {"_inferCSN_filter_sort_matrix", (DL_FUNC) &_inferCSN_filter_sort_matrix, 3},
     {"_inferCSN_solve_greedy_l0", (DL_FUNC) &_inferCSN_solve_greedy_l0, 4},
     {"_inferCSN_network_format", (DL_FUNC) &_inferCSN_network_format, 4},

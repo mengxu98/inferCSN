@@ -2,19 +2,23 @@
 # Generator token: 10BE3573-1514-4C36-9D1C-5A225CD40393
 
 deletion_rank_weight_cpp <- function(coefficient, deletion_delta_bic, order) {
-  .Call("_inferCSN_deletion_rank_weight_cpp", PACKAGE = "inferCSN", coefficient, deletion_delta_bic, order)
+    .Call('_inferCSN_deletion_rank_weight_cpp', PACKAGE = 'inferCSN', coefficient, deletion_delta_bic, order)
 }
 
 prepare_lagged_expression <- function(expression, pseudotime, lag_fraction, lag_steps, cores) {
-  .Call("_inferCSN_prepare_lagged_expression", PACKAGE = "inferCSN", expression, pseudotime, lag_fraction, lag_steps, cores)
+    .Call('_inferCSN_prepare_lagged_expression', PACKAGE = 'inferCSN', expression, pseudotime, lag_fraction, lag_steps, cores)
 }
 
 infer_network <- function(expression, gene_names, pseudotime, params) {
-  .Call("_inferCSN_infer_network", PACKAGE = "inferCSN", expression, gene_names, pseudotime, params)
+    .Call('_inferCSN_infer_network', PACKAGE = 'inferCSN', expression, gene_names, pseudotime, params)
 }
 
-solve_greedy_l0_batch <- function(gram_matrix, xty_matrix, y_ss, candidate_predictors, n_obs, max_support_size, min_improvement) {
-  .Call("_inferCSN_solve_greedy_l0_batch", PACKAGE = "inferCSN", gram_matrix, xty_matrix, y_ss, candidate_predictors, n_obs, max_support_size, min_improvement)
+solve_greedy_l0_batch <- function(gram_matrix, xty_matrix, y_ss, candidate_predictors, n_obs, max_support_size, min_improvement, cores = 1L, ebic_gamma = 0.0) {
+    .Call('_inferCSN_solve_greedy_l0_batch', PACKAGE = 'inferCSN', gram_matrix, xty_matrix, y_ss, candidate_predictors, n_obs, max_support_size, min_improvement, cores, ebic_gamma)
+}
+
+compute_fwl_tail_cpp <- function(gram_matrix, xty_matrix, y_ss, support_indices, candidate_predictors, n_obs, cores = 1L) {
+    .Call('_inferCSN_compute_fwl_tail_cpp', PACKAGE = 'inferCSN', gram_matrix, xty_matrix, y_ss, support_indices, candidate_predictors, n_obs, cores)
 }
 
 #' @title Filter and sort a network matrix
@@ -24,11 +28,11 @@ solve_greedy_l0_batch <- function(gram_matrix, xty_matrix, y_ss, candidate_predi
 #' @return A filtered and sorted matrix.
 #' @export
 filter_sort_matrix <- function(network_matrix, regulators = NULL, targets = NULL) {
-  .Call("_inferCSN_filter_sort_matrix", PACKAGE = "inferCSN", network_matrix, regulators, targets)
+    .Call('_inferCSN_filter_sort_matrix', PACKAGE = 'inferCSN', network_matrix, regulators, targets)
 }
 
 solve_greedy_l0 <- function(x, y, max_support_size, min_improvement) {
-  .Call("_inferCSN_solve_greedy_l0", PACKAGE = "inferCSN", x, y, max_support_size, min_improvement)
+    .Call('_inferCSN_solve_greedy_l0', PACKAGE = 'inferCSN', x, y, max_support_size, min_improvement)
 }
 
 #' @title Format a network table
@@ -39,5 +43,6 @@ solve_greedy_l0 <- function(x, y, max_support_size, min_improvement) {
 #' @return A formatted network edge table.
 #' @export
 network_format <- function(network_table, regulators = NULL, targets = NULL, abs_weight = TRUE) {
-  .Call("_inferCSN_network_format", PACKAGE = "inferCSN", network_table, regulators, targets, abs_weight)
+    .Call('_inferCSN_network_format', PACKAGE = 'inferCSN', network_table, regulators, targets, abs_weight)
 }
+

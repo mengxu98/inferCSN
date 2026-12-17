@@ -15,6 +15,7 @@ inferCSN(
   max_support_size = NULL,
   lag_fraction = 0.05,
   lag_steps = NULL,
+  ebic_gamma = 0,
   cores = 1,
   verbose = TRUE,
   method = c("greedy_l0", "L0", "L0L1", "L0L2"),
@@ -29,6 +30,7 @@ inferCSN(
   max_support_size = NULL,
   lag_fraction = 0.05,
   lag_steps = NULL,
+  ebic_gamma = 0,
   cores = 1,
   verbose = TRUE,
   method = c("greedy_l0", "L0", "L0L1", "L0L2"),
@@ -43,6 +45,7 @@ inferCSN(
   max_support_size = NULL,
   lag_fraction = 0.05,
   lag_steps = NULL,
+  ebic_gamma = 0,
   cores = 1,
   verbose = TRUE,
   method = c("greedy_l0", "L0", "L0L1", "L0L2"),
@@ -65,6 +68,9 @@ are averaged and shared branch transitions are counted once.}
 
 \item{lag_steps}{Optional integer lag. L0Learn centers and scales lagged
 expression within each branch and defaults to fitting without an intercept.}
+
+\item{ebic_gamma}{Non-negative Extended BIC penalty weight (\code{0} uses standard
+BIC).}
 
 \item{cores}{Number of inference workers.}
 

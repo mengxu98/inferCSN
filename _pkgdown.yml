@@ -12,7 +12,7 @@ template:
 
 navbar:
   structure:
-    left:  [articles, reference, tutorials, news]
+    left:  [reference, news]
     right: [search, github, mengxu, lightswitch]
 
   components:
@@ -45,6 +45,7 @@ reference:
   - single_network
   - fit_greedy_l0
   - fit_greedy_l0_batch
+  - compute_fwl_tail
   - deletion_rank_weight
 
 - subtitle: "Utils functions"

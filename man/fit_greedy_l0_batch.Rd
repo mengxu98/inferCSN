@@ -11,7 +11,9 @@ fit_greedy_l0_batch(
   candidates,
   n_obs,
   max_support_size = NULL,
-  min_improvement = 1e-10
+  min_improvement = 1e-10,
+  cores = 1L,
+  ebic_gamma = 0
 )
 }
 \arguments{
@@ -21,14 +23,17 @@ fit_greedy_l0_batch(
 
 \item{response_ss}{Numeric response sums of squares.}
 
-\item{candidates}{List of one-based predictor indices, one element per
-response.}
+\item{candidates}{List of one-based predictor indices, one element per response.}
 
 \item{n_obs}{Number of observations used for the cross-products.}
 
 \item{max_support_size}{Optional positive integer support limit.}
 
 \item{min_improvement}{Minimum RSS reduction proposed during forward search.}
+
+\item{cores}{Number of OpenMP threads.}
+
+\item{ebic_gamma}{Non-negative Extended BIC penalty weight (`0` uses standard BIC).}
 }
 \value{
 Batched coefficients, deletion evidence, and fit summaries.

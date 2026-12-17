@@ -19,3 +19,9 @@ test
 .Rprofile
 .Rproj.user
 .Ruserdata
+
+# Tool directories
+.claude
+.codex
+.codegraph
+.env
