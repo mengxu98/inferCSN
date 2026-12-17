@@ -52,7 +52,9 @@
 <span>  <span class="va">candidates</span>,</span>
 <span>  <span class="va">n_obs</span>,</span>
 <span>  max_support_size <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  min_improvement <span class="op">=</span> <span class="fl">1e-10</span></span>
+<span>  min_improvement <span class="op">=</span> <span class="fl">1e-10</span>,</span>
+<span>  cores <span class="op">=</span> <span class="fl">1L</span>,</span>
+<span>  ebic_gamma <span class="op">=</span> <span class="fl">0</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -73,8 +75,7 @@
 
 
 <dt id="arg-candidates">candidates<a class="anchor" aria-label="anchor" href="#arg-candidates"></a></dt>
-<dd><p>List of one-based predictor indices, one element per
-response.</p></dd>
+<dd><p>List of one-based predictor indices, one element per response.</p></dd>
 
 
 <dt id="arg-n-obs">n_obs<a class="anchor" aria-label="anchor" href="#arg-n-obs"></a></dt>
@@ -87,6 +88,14 @@ response.</p></dd>
 
 <dt id="arg-min-improvement">min_improvement<a class="anchor" aria-label="anchor" href="#arg-min-improvement"></a></dt>
 <dd><p>Minimum RSS reduction proposed during forward search.</p></dd>
+
+
+<dt id="arg-cores">cores<a class="anchor" aria-label="anchor" href="#arg-cores"></a></dt>
+<dd><p>Number of OpenMP threads.</p></dd>
+
+
+<dt id="arg-ebic-gamma">ebic_gamma<a class="anchor" aria-label="anchor" href="#arg-ebic-gamma"></a></dt>
+<dd><p>Non-negative Extended BIC penalty weight (`0` uses standard BIC).</p></dd>
 
 </dl></div>
     <div class="section level2">

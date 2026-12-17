@@ -13,6 +13,7 @@ inferCSN(
   max_support_size = NULL,
   lag_fraction = 0.05,
   lag_steps = NULL,
+  ebic_gamma = 0,
   cores = 1,
   verbose = TRUE,
   method = c("greedy_l0", "L0", "L0L1", "L0L2"),
@@ -28,6 +29,7 @@ inferCSN(
   max_support_size = NULL,
   lag_fraction = 0.05,
   lag_steps = NULL,
+  ebic_gamma = 0,
   cores = 1,
   verbose = TRUE,
   method = c("greedy_l0", "L0", "L0L1", "L0L2"),
@@ -43,6 +45,7 @@ inferCSN(
   max_support_size = NULL,
   lag_fraction = 0.05,
   lag_steps = NULL,
+  ebic_gamma = 0,
   cores = 1,
   verbose = TRUE,
   method = c("greedy_l0", "L0", "L0L1", "L0L2"),
@@ -79,6 +82,10 @@ inferCSN(
   Optional integer lag. L0Learn centers and scales lagged expression
   within each branch and defaults to fitting without an intercept.
 
+- ebic_gamma:
+
+  Non-negative Extended BIC penalty weight (`0` uses standard BIC).
+
 - cores:
 
   Number of inference workers.
@@ -109,9 +116,9 @@ network_table <- inferCSN(
   example_matrix,
   pseudotime = example_meta_data$pseudotime
 )
-#> ℹ [2026-12-17 05:18:02] Inferring network for <matrix/array>...
-#> ✔ [2026-12-17 05:18:02] Inferring network done
-#> ℹ [2026-12-17 05:18:02] Network information:
+#> ℹ [2026-12-17 14:22:08] Inferring network for <matrix/array>...
+#> ✔ [2026-12-17 14:22:08] Inferring network done
+#> ℹ [2026-12-17 14:22:08] Network information:
 #> ℹ                         Edges Regulators Targets
 #> ℹ                       1    11          6       6
 head(network_table)
@@ -128,9 +135,9 @@ inferCSN(
   regulators = c("g1", "g2"),
   targets = c("g3", "g4")
 )
-#> ℹ [2026-12-17 05:18:02] Inferring network for <matrix/array>...
-#> ✔ [2026-12-17 05:18:02] Inferring network done
-#> ℹ [2026-12-17 05:18:02] Network information:
+#> ℹ [2026-12-17 14:22:08] Inferring network for <matrix/array>...
+#> ✔ [2026-12-17 14:22:08] Inferring network done
+#> ℹ [2026-12-17 14:22:08] Network information:
 #> ℹ                         Edges Regulators Targets
 #> ℹ                       1     4          2       2
 #>   regulator target weight

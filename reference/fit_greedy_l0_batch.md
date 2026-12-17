@@ -12,7 +12,9 @@ fit_greedy_l0_batch(
   candidates,
   n_obs,
   max_support_size = NULL,
-  min_improvement = 1e-10
+  min_improvement = 1e-10,
+  cores = 1L,
+  ebic_gamma = 0
 )
 ```
 
@@ -45,6 +47,14 @@ fit_greedy_l0_batch(
 - min_improvement:
 
   Minimum RSS reduction proposed during forward search.
+
+- cores:
+
+  Number of OpenMP threads.
+
+- ebic_gamma:
+
+  Non-negative Extended BIC penalty weight (\`0\` uses standard BIC).
 
 ## Value
 
