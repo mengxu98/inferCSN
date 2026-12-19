@@ -1,5 +1,6 @@
 #' @title Construct network for single target gene
 #'
+#' @md
 #' @inheritParams inferCSN
 #' @param matrix An expression matrix.
 #' @param regulators Candidate regulator genes.

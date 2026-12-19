@@ -33,7 +33,7 @@ fit_greedy_l0_batch(
 
 \item{cores}{Number of OpenMP threads.}
 
-\item{ebic_gamma}{Non-negative Extended BIC penalty weight (`0` uses standard BIC).}
+\item{ebic_gamma}{Non-negative Extended BIC penalty weight (\code{0} uses standard BIC).}
 }
 \value{
 Batched coefficients, deletion evidence, and fit summaries.

@@ -13,8 +13,11 @@ test_that("L0Learn single-target results contain only selected edges", {
   expect_identical(result$regulator, "a")
   expect_true(all(is.finite(result$weight) & result$weight != 0))
 
-  empty <- single_network(x,
-    regulators = "a", target = "target", method = "L0", verbose = FALSE
+  expect_warning(
+    empty <- single_network(x,
+      regulators = "a", target = "target", method = "L0", verbose = FALSE
+    ),
+    "Less than 2 regulators"
   )
   expect_s3_class(empty, "data.frame")
   expect_identical(names(empty), c("regulator", "target", "weight"))

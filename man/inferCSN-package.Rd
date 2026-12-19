@@ -19,5 +19,5 @@ Useful links:
 
 }
 \author{
-Meng Xu (Maintainer), \email{mengxu98@qq.com}
+Meng Xu (Maintainer), \href{mailto:mengxu98@qq.com}{mengxu98@qq.com}
 }

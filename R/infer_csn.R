@@ -17,7 +17,7 @@
 #' @param verbose Whether to report progress.
 #' @param method `greedy_l0` (default), or L0Learn with the `L0`, `L0L1`,
 #'   or `L0L2` penalty.
-#' @param ... Arguments passed to the method.
+#' @param ... Additional parameters to other functions.
 #'
 #' @return A data frame containing exactly `regulator`, `target`, and `weight`.
 #'
@@ -167,6 +167,7 @@ infer_matrix_method <- function(
   network_table
 }
 
+#' @md
 #' @rdname inferCSN
 #' @export
 #' @examples

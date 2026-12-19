@@ -165,8 +165,8 @@ test_that("inference can reuse the weighted lagged design without changing edges
     overlap = c(rep(seq_len(n / 2L - 4L), each = 2L), rep(NA_real_, 8L))
   )
   params <- list(cores = 1L, pseudotime_lag_steps = 1L)
-  native <- inferCSN:::infer_network
-  reference <- inferCSN:::prepare_lagged_expression(expression, pseudotime, 0.05, 1L, 1L)
+  native <- infer_network
+  reference <- prepare_lagged_expression(expression, pseudotime, 0.05, 1L, 1L)
   ordinary <- native(expression, colnames(expression), pseudotime, params)
   params$return_fwl_design <- 1L
   updated <- native(expression, colnames(expression), pseudotime, params)

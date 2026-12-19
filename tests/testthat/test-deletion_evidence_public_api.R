@@ -19,7 +19,7 @@ test_that("public static weights reconstruct from complete deletion evidence", {
     max_support_size = NULL,
     cores = 1L
   )
-  archived <- inferCSN:::infer_network(
+  archived <- infer_network(
     object, colnames(object), matrix(numeric(0), nrow(object), 0L), params
   )
   public <- inferCSN(
@@ -149,7 +149,7 @@ test_that("deletion_rank_weight reproduces the archived inference weights", {
     min_improvement = 1e-10, pseudotime_lag_fraction = 0.05, pseudotime_lag_steps = NULL,
     regulators = colnames(tf), targets = colnames(object), max_support_size = NULL, cores = 1L
   )
-  archived <- inferCSN:::infer_network(
+  archived <- infer_network(
     object, colnames(object), matrix(numeric(0), nrow(object), 0L), params
   )
   expect_identical(
