@@ -54,7 +54,7 @@ fit_greedy_l0_batch(
 
 - ebic_gamma:
 
-  Non-negative Extended BIC penalty weight (\`0\` uses standard BIC).
+  Non-negative Extended BIC penalty weight (`0` uses standard BIC).
 
 ## Value
 

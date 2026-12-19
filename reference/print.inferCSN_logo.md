@@ -17,7 +17,7 @@ print(x, ...)
 
 - ...:
 
-  Other parameters.
+  Additional parameters to other functions.
 
 ## Value
 

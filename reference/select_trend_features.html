@@ -87,7 +87,7 @@ or NULL when supplying <code>statistics</code>.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Numerical options passed to <code><a href="https://mengxu98.github.io/thisutils/reference/fit_trends.html" class="external-link">thisutils::fit_trends()</a></code>.</p></dd>
+<dd><p>Additional parameters to other functions.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -95,6 +95,10 @@ or NULL when supplying <code>statistics</code>.</p></dd>
     <p>A list with <code>features</code>, <code>statistics</code>, and <code>fit</code> (NULL for precomputed
 input). Nonfinite P-values are excluded. Input order is retained unless
 the cap is exceeded; then the smallest P-values are selected with stable ties.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>Numerical options in <code>...</code> are forwarded to <code><a href="https://mengxu98.github.io/thisutils/reference/fit_trends.html" class="external-link">thisutils::fit_trends()</a></code>.</p>
     </div>
 
     <div class="section level2">

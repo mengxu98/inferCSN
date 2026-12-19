@@ -46,8 +46,7 @@ select_trend_features(
 
 - ...:
 
-  Numerical options passed to
-  [`thisutils::fit_trends()`](https://mengxu98.github.io/thisutils/reference/fit_trends.html).
+  Additional parameters to other functions.
 
 ## Value
 
@@ -55,6 +54,11 @@ A list with `features`, `statistics`, and `fit` (NULL for precomputed
 input). Nonfinite P-values are excluded. Input order is retained unless
 the cap is exceeded; then the smallest P-values are selected with stable
 ties.
+
+## Details
+
+Numerical options in `...` are forwarded to
+[`thisutils::fit_trends()`](https://mengxu98.github.io/thisutils/reference/fit_trends.html).
 
 ## Examples
 

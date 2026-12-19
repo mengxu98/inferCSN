@@ -1,10 +1,11 @@
 # Rank signed edges by deletion evidence
 
 Converts signed coefficients and their deletion delta-BIC into the
-signed ordinal weights returned by \[inferCSN()\]. Edges are ranked by
-decreasing deletion evidence; evidence within \`1e-12 \* (1 +
-abs(maximum))\` of a group's maximum shares one rank, and the sign of
-the coefficient is kept.
+signed ordinal weights returned by
+[`inferCSN()`](https://mengxu98.github.io/inferCSN/reference/inferCSN.md).
+Edges are ranked by decreasing deletion evidence; evidence within
+`1e-12 * (1 + abs(maximum))` of a group's maximum shares one rank, and
+the sign of the coefficient is kept.
 
 ## Usage
 

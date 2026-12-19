@@ -36,19 +36,23 @@ single_network(
 
 - pseudotime:
 
-  Optional pseudotime vector or branch matrix passed to \[inferCSN()\].
+  Optional pseudotime vector or branch matrix passed to
+  [`inferCSN()`](https://mengxu98.github.io/inferCSN/reference/inferCSN.md).
 
 - max_support_size:
 
-  Optional support-size cap passed to \[inferCSN()\].
+  Optional support-size cap passed to
+  [`inferCSN()`](https://mengxu98.github.io/inferCSN/reference/inferCSN.md).
 
 - lag_fraction:
 
-  Fractional state lag passed to \[inferCSN()\].
+  Fractional state lag passed to
+  [`inferCSN()`](https://mengxu98.github.io/inferCSN/reference/inferCSN.md).
 
 - lag_steps:
 
-  Optional integer state lag passed to \[inferCSN()\].
+  Optional integer state lag passed to
+  [`inferCSN()`](https://mengxu98.github.io/inferCSN/reference/inferCSN.md).
 
 - cores:
 
@@ -65,7 +69,7 @@ single_network(
 
 - ...:
 
-  Arguments passed to the method.
+  Additional parameters to other functions.
 
 ## Value
 
@@ -83,9 +87,9 @@ head(
     target = "g1"
   )
 )
-#> ℹ [2026-12-17 14:22:09] Inferring network for <matrix/array>...
-#> ✔ [2026-12-17 14:22:09] Inferring network done
-#> ℹ [2026-12-17 14:22:09] Network information:
+#> ℹ [2026-12-19 08:37:14] Inferring network for <matrix/array>...
+#> ✔ [2026-12-19 08:37:14] Inferring network done
+#> ℹ [2026-12-19 08:37:14] Network information:
 #> ℹ                         Edges Regulators Targets
 #> ℹ                       1     2          2       1
 #>   regulator target weight
@@ -96,9 +100,9 @@ single_network(
   regulators = c("g1", "g2", "g3"),
   target = "g1"
 )
-#> ℹ [2026-12-17 14:22:09] Inferring network for <matrix/array>...
-#> ✔ [2026-12-17 14:22:09] Inferring network done
-#> ℹ [2026-12-17 14:22:09] Network information:
+#> ℹ [2026-12-19 08:37:14] Inferring network for <matrix/array>...
+#> ✔ [2026-12-19 08:37:14] Inferring network done
+#> ℹ [2026-12-19 08:37:14] Network information:
 #> ℹ                         Edges Regulators Targets
 #> ℹ                       1     2          2       1
 #>   regulator target weight

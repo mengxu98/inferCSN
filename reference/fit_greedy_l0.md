@@ -39,4 +39,4 @@ fit_greedy_l0(
 
 ## Value
 
-A list with \`model\`, \`metrics\`, and \`coefficients\`.
+A list with `model`, `metrics`, and `coefficients`.

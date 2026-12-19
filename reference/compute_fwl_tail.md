@@ -48,5 +48,5 @@ compute_fwl_tail(
 
 ## Value
 
-A list with \`predictor_index\`, \`target_index\`, \`score\`, \`sign\`,
-and \`singular_fallbacks\`.
+A list with `predictor_index`, `target_index`, `score`, `sign`, and
+`singular_fallbacks`.
