@@ -26,13 +26,13 @@ single_network(
 \item{target}{The target gene.}
 
 \item{pseudotime}{Optional pseudotime vector or branch matrix passed to
-[inferCSN()].}
+\code{\link[=inferCSN]{inferCSN()}}.}
 
-\item{max_support_size}{Optional support-size cap passed to [inferCSN()].}
+\item{max_support_size}{Optional support-size cap passed to \code{\link[=inferCSN]{inferCSN()}}.}
 
-\item{lag_fraction}{Fractional state lag passed to [inferCSN()].}
+\item{lag_fraction}{Fractional state lag passed to \code{\link[=inferCSN]{inferCSN()}}.}
 
-\item{lag_steps}{Optional integer state lag passed to [inferCSN()].}
+\item{lag_steps}{Optional integer state lag passed to \code{\link[=inferCSN]{inferCSN()}}.}
 
 \item{cores}{Number of inference workers.}
 
@@ -41,7 +41,7 @@ single_network(
 \item{method}{\code{greedy_l0} (default), or L0Learn with the \code{L0}, \code{L0L1},
 or \code{L0L2} penalty.}
 
-\item{...}{Arguments passed to the method.}
+\item{...}{Additional parameters to other functions.}
 }
 \value{
 A data frame containing only selected edges for the requested target.

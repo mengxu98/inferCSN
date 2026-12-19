@@ -6,6 +6,7 @@ using namespace Rcpp;
 
 //' @title Format a network table
 //'
+//' @md
 //' @param network_table Network edge table.
 //' @param regulators,targets Nodes to include.
 //' @param abs_weight Whether to use absolute weights and add interaction signs.

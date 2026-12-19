@@ -9,12 +9,13 @@
 #' @param n_candidates Maximum number of selected features, or NULL for no cap.
 #' @param statistics Precomputed table with feature row names and `padjust`
 #'   (or `pvalue` if `padjust` is absent).
-#' @param ... Numerical options passed to [thisutils::fit_trends()].
+#' @param ... Additional parameters to other functions.
 #'
 #' @return A list with `features`, `statistics`, and `fit` (NULL for precomputed
 #'   input). Nonfinite P-values are excluded. Input order is retained unless
 #'   the cap is exceeded; then the smallest P-values are selected with stable ties.
 #'
+#' @details Numerical options in `...` are forwarded to [thisutils::fit_trends()].
 #' @export
 #'
 #' @examples

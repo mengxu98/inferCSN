@@ -35,3 +35,4 @@
 
 # License
 ^LICENSE\.md$
+^tmp$

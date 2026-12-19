@@ -30,7 +30,7 @@ compute_fwl_tail(
 \item{cores}{Number of OpenMP threads.}
 }
 \value{
-A list with `predictor_index`, `target_index`, `score`, `sign`, and `singular_fallbacks`.
+A list with \code{predictor_index}, \code{target_index}, \code{score}, \code{sign}, and \code{singular_fallbacks}.
 }
 \description{
 Compute post-fit FWL conditional ranking tail

@@ -25,6 +25,7 @@ bool geneCompare(const std::string &a, const std::string &b)
 
 //' @title Filter and sort a network matrix
 //'
+//' @md
 //' @param network_matrix Network weight matrix.
 //' @param regulators,targets Nodes to include.
 //' @return A filtered and sorted matrix.

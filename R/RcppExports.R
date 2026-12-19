@@ -23,6 +23,7 @@ compute_fwl_tail_cpp <- function(gram_matrix, xty_matrix, y_ss, support_indices,
 
 #' @title Filter and sort a network matrix
 #'
+#' @md
 #' @param network_matrix Network weight matrix.
 #' @param regulators,targets Nodes to include.
 #' @return A filtered and sorted matrix.
@@ -37,6 +38,7 @@ solve_greedy_l0 <- function(x, y, max_support_size, min_improvement) {
 
 #' @title Format a network table
 #'
+#' @md
 #' @param network_table Network edge table.
 #' @param regulators,targets Nodes to include.
 #' @param abs_weight Whether to use absolute weights and add interaction signs.

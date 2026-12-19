@@ -1,6 +1,7 @@
 #' @title Fit greedy L0 regression
 #' @description Fits a standardized sparse linear model by BIC-decreasing support updates.
 #'
+#' @md
 #' @param x Numeric predictor matrix with observations in rows.
 #' @param y Numeric response vector.
 #' @param max_support_size Optional positive integer support limit.
@@ -59,6 +60,7 @@ fit_greedy_l0 <- function(
 #' @title Fit batched greedy L0 regressions
 #' @description Fits multiple responses from shared predictor cross-products.
 #'
+#' @md
 #' @param gram Numeric square predictor cross-product matrix.
 #' @param xty Numeric predictor-by-response cross-product matrix.
 #' @param response_ss Numeric response sums of squares.
@@ -111,6 +113,7 @@ fit_greedy_l0_batch <- function(
 
 #' @title Compute post-fit FWL conditional ranking tail
 #'
+#' @md
 #' @param gram Numeric square predictor cross-product matrix.
 #' @param xty Numeric predictor-by-response cross-product matrix.
 #' @param response_ss Numeric response sums of squares.
@@ -180,6 +183,7 @@ validate_max_support_size <- function(max_support_size) {
 #' of a group's maximum shares one rank, and the sign of the coefficient is
 #' kept.
 #'
+#' @md
 #' @param coefficient Signed coefficients.
 #' @param deletion_delta_bic Non-negative deletion delta-BIC, one per
 #' coefficient.
