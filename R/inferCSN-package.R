@@ -7,9 +7,9 @@
 #' @description
 #' Inferring cell-type specific gene regulatory network using sparse regression model from single-cell transcriptomic data.
 #'
-#' @author Meng Xu (Maintainer), \email{mengxu98@qq.com}
+#' @author Meng Xu (Maintainer), <mengxu98@qq.com>
 #'
-#' @source \url{https://mengxu98.github.io/inferCSN/}
+#' @source <https://mengxu98.github.io/inferCSN/>
 #'
 #' @md
 #' @docType package
@@ -26,11 +26,14 @@
 #' @param unicode Unicode symbols on UTF-8 platforms.
 #' Default is [cli::is_utf8_output].
 #'
-#' @references
-#' \url{https://github.com/tidyverse/tidyverse/blob/main/R/logo.R}
-#'
 #' @return A character vector.
+#'
+#' @references
+#' <https://github.com/tidyverse/tidyverse/blob/main/R/logo.R>
+#'
+#' @rdname infercsn_logo
 #' @export
+#'
 #' @examples
 #' infercsn_logo()
 infercsn_logo <- function(unicode = cli::is_utf8_output()) {
@@ -73,15 +76,16 @@ infercsn_logo <- function(unicode = cli::is_utf8_output()) {
 
 #' @title Print logo
 #'
+#' @md
 #' @param x Input information.
-#' @param ... Other parameters.
+#' @param ... Additional parameters to other functions.
 #'
 #' @return Print the ASCII logo
 #'
+#' @rdname print.infercsn_logo
 #' @method print infercsn_logo
 #'
 #' @export
-#'
 print.infercsn_logo <- function(x, ...) {
   cat(x, ..., sep = "\n")
   invisible(x)

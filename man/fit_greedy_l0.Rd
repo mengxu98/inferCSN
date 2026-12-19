@@ -24,7 +24,7 @@ fit_greedy_l0(
 \item{verbose}{Logical verbosity flag.}
 }
 \value{
-A list with `model`, `metrics`, and `coefficients`.
+A list with \code{model}, \code{metrics}, and \code{coefficients}.
 }
 \description{
 Fits a standardized sparse linear model by BIC-decreasing support updates.

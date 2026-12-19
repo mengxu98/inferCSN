@@ -18,7 +18,7 @@ Imports:
     methods,
     Rcpp,
     stats,
-    thisutils,
+    thisutils (>= 0.5.4),
     utils
 Suggests:
     L0Learn,

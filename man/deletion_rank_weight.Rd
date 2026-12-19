@@ -18,8 +18,8 @@ entries receive 0.
 }
 \description{
 Converts signed coefficients and their deletion delta-BIC into
-the signed ordinal weights returned by [inferCSN()]. Edges are ranked by
-decreasing deletion evidence; evidence within `1e-12 * (1 + abs(maximum))`
+the signed ordinal weights returned by \code{\link[=inferCSN]{inferCSN()}}. Edges are ranked by
+decreasing deletion evidence; evidence within \code{1e-12 * (1 + abs(maximum))}
 of a group's maximum shares one rank, and the sign of the coefficient is
 kept.
 }

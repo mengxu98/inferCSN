@@ -29,7 +29,7 @@ or NULL when supplying \code{statistics}.}
 \item{statistics}{Precomputed table with feature row names and \code{padjust}
 (or \code{pvalue} if \code{padjust} is absent).}
 
-\item{...}{Numerical options passed to \code{\link[thisutils:fit_trends]{thisutils::fit_trends()}}.}
+\item{...}{Additional parameters to other functions.}
 }
 \value{
 A list with \code{features}, \code{statistics}, and \code{fit} (NULL for precomputed
@@ -38,6 +38,9 @@ the cap is exceeded; then the smallest P-values are selected with stable ties.
 }
 \description{
 Select features with significant trends
+}
+\details{
+Numerical options in \code{...} are forwarded to \code{\link[thisutils:fit_trends]{thisutils::fit_trends()}}.
 }
 \examples{
 t <- seq(0, 1, length.out = 40)
