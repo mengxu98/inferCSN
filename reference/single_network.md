@@ -87,9 +87,9 @@ head(
     target = "g1"
   )
 )
-#> ℹ [2026-12-19 08:37:14] Inferring network for <matrix/array>...
-#> ✔ [2026-12-19 08:37:14] Inferring network done
-#> ℹ [2026-12-19 08:37:14] Network information:
+#> ℹ [2026-12-20 02:57:28] Inferring network for <matrix/array>...
+#> ✔ [2026-12-20 02:57:28] Inferring network done
+#> ℹ [2026-12-20 02:57:28] Network information:
 #> ℹ                         Edges Regulators Targets
 #> ℹ                       1     2          2       1
 #>   regulator target weight
@@ -100,9 +100,9 @@ single_network(
   regulators = c("g1", "g2", "g3"),
   target = "g1"
 )
-#> ℹ [2026-12-19 08:37:14] Inferring network for <matrix/array>...
-#> ✔ [2026-12-19 08:37:14] Inferring network done
-#> ℹ [2026-12-19 08:37:14] Network information:
+#> ℹ [2026-12-20 02:57:28] Inferring network for <matrix/array>...
+#> ✔ [2026-12-20 02:57:28] Inferring network done
+#> ℹ [2026-12-20 02:57:28] Network information:
 #> ℹ                         Edges Regulators Targets
 #> ℹ                       1     2          2       1
 #>   regulator target weight
