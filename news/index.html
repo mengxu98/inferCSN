@@ -39,559 +39,177 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="1.2.6" id="infercsn-126">inferCSN 1.2.6<a class="anchor" aria-label="anchor" href="#infercsn-126"></a></h2>
-<ul><li>Added <code><a href="../reference/deletion_rank_weight.html">deletion_rank_weight()</a></code>, the signed ordinal ranking of coefficients by deletion delta-BIC used by <code><a href="../reference/inferCSN.html">inferCSN()</a></code>, so downstream packages reuse the same rule instead of reimplementing it.</li>
+<h2 class="pkg-version" data-toc-text="1.2.6" id="infercsn-126">inferCSN 1.2.6<a class="anchor" aria-label="anchor" href="#infercsn-126"></a></h2><p class="text-muted">CRAN release: 2026-12-21</p>
+<ul><li>
+<strong>feat</strong>: Export <code><a href="../reference/deletion_rank_weight.html">deletion_rank_weight()</a></code> to compute the same signed ordinal weights from deletion delta-BIC as <code><a href="../reference/inferCSN.html">inferCSN()</a></code>.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.2.5" id="infercsn-125">inferCSN 1.2.5<a class="anchor" aria-label="anchor" href="#infercsn-125"></a></h2>
 <ul><li>
-<strong>breaking</strong>:
-<ul><li>inferCSN now keeps the inference core only: <code><a href="../reference/inferCSN.html">inferCSN()</a></code>, <code><a href="../reference/single_network.html">single_network()</a></code>, <code><a href="../reference/fit_greedy_l0.html">fit_greedy_l0()</a></code>, <code><a href="../reference/fit_greedy_l0_batch.html">fit_greedy_l0_batch()</a></code>, <code><a href="../reference/network_format.html">network_format()</a></code>, and <code><a href="../reference/filter_sort_matrix.html">filter_sort_matrix()</a></code>.</li>
-</ul></li>
+<strong>breaking</strong>: Focus the package on network inference. Use <code>multiCSN::meta_cells()</code> and <code>multiCSN::subsampling()</code> for cell preprocessing.</li>
 <li>
-<strong>func</strong>:
-<ul><li>Added a backward-deletion refinement pass to the batch greedy-L0 solver (<code><a href="../reference/fit_greedy_l0_batch.html">fit_greedy_l0_batch()</a></code>), removing predictors that no longer improve BIC after forward selection, which avoids over-selecting the support near perfect fits.</li>
-<li>Group numerically tied deletion evidence against a fixed group maximum using a relative tolerance of 1e-12 when computing signed ordinal weights.</li>
-<li>Added direct-QR regression checks for batch coefficients, BIC, deletion evidence, and near-perfect-fit behavior.</li>
-<li>Cell preprocessing (<code>meta_cells()</code> and <code>subsampling()</code>) now lives in multiCSN; call <code>multiCSN::meta_cells()</code> or <code>multiCSN::subsampling()</code> instead.</li>
-</ul></li>
-<li>
-<strong>deps</strong>:
-<ul><li>Remove unused <code>gtools</code> and <code>RTransferEntropy</code> suggestions.</li>
-<li>Drop plotting and evaluation dependencies (<code>ggplot2</code>, <code>thisplot</code>, <code>patchwork</code>, <code>precrec</code>, <code>pROC</code>).</li>
-<li>Remove <code>RANN</code>, <code>igraph</code>, <code>irlba</code>, and <code>proxy</code> from this package after moving cell preprocessing to multiCSN. Drop scatter-only and network-plot Suggests (<code>ggExtra</code>, <code>ggpointdensity</code>, <code>ggpubr</code>, <code>RColorBrewer</code>, <code>viridis</code>, <code>ggnetwork</code>, <code>ggraph</code>, <code>dplyr</code>, <code>purrr</code>, <code>ComplexHeatmap</code>, <code>circlize</code>, <code>gganimate</code>, <code>network</code>, <code>plotly</code>, <code>tidygraph</code>).</li>
-</ul></li>
-<li>
-<strong>ci</strong>:
-<ul><li>Fixed failing package CI checks.</li>
-<li>Removed unused <code>dev/config_attachment.yaml</code>.</li>
-</ul></li>
+<strong>feat</strong>: Add backward deletion to <code><a href="../reference/fit_greedy_l0_batch.html">fit_greedy_l0_batch()</a></code>. Group tied deletion scores using a relative tolerance of <code>1e-12</code> against each group’s maximum.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.2.4" id="infercsn-124">inferCSN 1.2.4<a class="anchor" aria-label="anchor" href="#infercsn-124"></a></h2>
 <ul><li>
-<strong>breaking</strong>:
-<ul><li>Replaced <code>fit_srm()</code> with the greedy-L0 interfaces <code><a href="../reference/fit_greedy_l0.html">fit_greedy_l0()</a></code> and <code><a href="../reference/fit_greedy_l0_batch.html">fit_greedy_l0_batch()</a></code>.</li>
-<li>Replaced the legacy regularization, cross-validation, and subsampling arguments of <code><a href="../reference/inferCSN.html">inferCSN()</a></code> with <code>pseudotime</code>, <code>max_support_size</code>, <code>lag_fraction</code>, and <code>lag_steps</code>.</li>
-</ul></li>
+<strong>breaking</strong>: Replace <code>fit_srm()</code> with <code><a href="../reference/fit_greedy_l0.html">fit_greedy_l0()</a></code> and <code><a href="../reference/fit_greedy_l0_batch.html">fit_greedy_l0_batch()</a></code>. Replace the legacy regularization, cross-validation and subsampling arguments in <code><a href="../reference/inferCSN.html">inferCSN()</a></code> with <code>pseudotime</code>, <code>max_support_size</code>, <code>lag_fraction</code> and <code>lag_steps</code>.</li>
 <li>
-<strong>func</strong>:
-<ul><li>Added static and pseudotime-ordered network inference for dense and sparse matrices, including multi-branch pseudotime and deterministic parallel output.</li>
-<li>Added early-precision, signed-edge, motif, path, and cross-run stability metrics.</li>
-<li>Extended <code>plot_network_heatmap()</code> with aligned multi-network layouts, performance labels, and ground-truth cell borders.</li>
-</ul></li>
+<strong>feat</strong>: Infer static and pseudotime-ordered networks from dense or sparse matrices, with support for multiple branches and deterministic parallel output.</li>
 <li>
-<strong>deps</strong>:
-<ul><li>Removed <code>L0Learn</code> and added <code>thisplot</code> for plotting support.</li>
-</ul></li>
-<li>
-<strong>ci</strong>:
-<ul><li>Added R-hub platform checks and manual CRAN release checks, and updated checkout actions to v5.</li>
-</ul></li>
-<li>
-<strong>docs</strong>:
-<ul><li>Updated generated documentation, examples, example datasets, and the pkgdown reference index.</li>
-</ul></li>
+<strong>feat</strong>: Add early-precision, signed-edge, motif, path and stability metrics. Align multiple networks in <code>plot_network_heatmap()</code> with performance labels and ground-truth borders.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.2.3" id="infercsn-123">inferCSN 1.2.3<a class="anchor" aria-label="anchor" href="#infercsn-123"></a></h2>
 <ul><li>
-<strong>func</strong>:
-<ul><li>Optimize <code>check_parameters()</code> for check input parameters.</li>
-</ul></li>
-<li>
-<strong>docs</strong>:
-<ul><li>Updated documentation across multiple functions.</li>
-</ul></li>
+<strong>perf</strong>: Streamline input validation in <code>check_parameters()</code>.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.2.2" id="infercsn-122">inferCSN 1.2.2<a class="anchor" aria-label="anchor" href="#infercsn-122"></a></h2>
 <ul><li>
-<strong>func</strong>:
-<ul><li>Removed <code>network_sift()</code> and <code>weight_sift()</code> functions.</li>
-<li>Removed S4 method for <code>data.frame</code>.</li>
-</ul></li>
-<li>
-<strong>docs</strong>:
-<ul><li>Updated documentation across multiple functions.</li>
-</ul></li>
+<strong>breaking</strong>: Remove <code>network_sift()</code>, <code>weight_sift()</code> and the S4 method for data frames.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.2.1" id="infercsn-121">inferCSN 1.2.1<a class="anchor" aria-label="anchor" href="#infercsn-121"></a></h2>
 <ul><li>
-<strong>func</strong>:
-<ul><li>Fixed warning on Windows platform for better compatibility.</li>
-</ul></li>
-<li>
-<strong>docs</strong>:
-<ul><li>Updated documentation across multiple functions.</li>
-</ul></li>
+<strong>fix</strong>: Resolve a warning on Windows.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.2.0" id="infercsn-120">inferCSN 1.2.0<a class="anchor" aria-label="anchor" href="#infercsn-120"></a></h2><p class="text-muted">CRAN release: 2025-10-16</p>
 <ul><li>
-<strong>func</strong>:
-<ul><li>Removed <code>srm</code> related functions and files.</li>
-<li>Removed <code>RcppArmadillo</code> dependency.</li>
-<li>Removed <code>Makevars</code> files for simplified build process.</li>
-<li>Reorganized package structure by moving and removing files.</li>
-</ul></li>
-<li>
-<strong>refactor</strong>:
-<ul><li>Updated package template structure.</li>
-<li>Cleaned up package dependencies and build configuration.</li>
-</ul></li>
-<li>
-<strong>docs</strong>:
-<ul><li>Updated package logo.</li>
-<li>Improved documentation formatting.</li>
-</ul></li>
+<strong>breaking</strong>: Remove the <code>srm</code> routines.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.1.9" id="infercsn-119">inferCSN 1.1.9<a class="anchor" aria-label="anchor" href="#infercsn-119"></a></h2>
 <ul><li>
-<strong>func</strong>:
-<ul><li>Enhanced logo printing functionality.</li>
-</ul></li>
-<li>
-<strong>docs</strong>:
-<ul><li>Updated documentation across multiple functions.</li>
-</ul></li>
+<strong>fix</strong>: Improve package logo rendering.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.1.8" id="infercsn-118">inferCSN 1.1.8<a class="anchor" aria-label="anchor" href="#infercsn-118"></a></h2>
 <ul><li>
-<strong>func</strong>:
-<ul><li>Added <code>inferCSN_logo()</code> function for displaying package logo.</li>
-<li>Added new parameters for <code>log_message()</code> function.</li>
-<li>Modified <code>.cores_detect()</code> function for better CPU core detection.</li>
-<li>Removed <code>PKG_LIBS</code> from <code>Makevars</code> and <code>Makevars.win</code> files.</li>
-<li>Moved utility functions to <code>thisutils</code> package.</li>
-</ul></li>
+<strong>feat</strong>: Add <code>inferCSN_logo()</code> and extend <code>log_message()</code>.</li>
 <li>
-<strong>refactor</strong>:
-<ul><li>Updated <code>pkgdown</code> webpage theme.</li>
-<li>Fixed warnings and errors in GCC compilation.</li>
-<li>Optimized document structure.</li>
-</ul></li>
-<li>
-<strong>docs</strong>:
-<ul><li>Added examples in README.</li>
-<li>Updated package description.</li>
-<li>Updated <code>renv</code> configuration files.</li>
-</ul></li>
+<strong>fix</strong>: Improve CPU core detection and resolve GCC compilation errors.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.1.7" id="infercsn-117">inferCSN 1.1.7<a class="anchor" aria-label="anchor" href="#infercsn-117"></a></h2><p class="text-muted">CRAN release: 2025-03-30</p>
 <ul><li>
-<strong>func</strong>:
-<ul><li>Added <code>sparse_cov_cor()</code> function for sparse covariance and correlation computation.</li>
-<li>Removed deprecated <code>sparseCovCor</code> function.</li>
-<li>Updated documentation for <code>sparse_cor()</code> function.</li>
-</ul></li>
+<strong>breaking</strong>: Replace <code>sparseCovCor()</code> with <code>sparse_cov_cor()</code> for sparse covariance and correlation.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.1.6" id="infercsn-116">inferCSN 1.1.6<a class="anchor" aria-label="anchor" href="#infercsn-116"></a></h2><p class="text-muted">CRAN release: 2025-03-27</p>
 <ul><li>
-<strong>func</strong>:
-<ul><li>Fixed error in <code>table_to_matrix()</code> function.</li>
-<li>Optimized performance for matrix operations.</li>
-</ul></li>
-<li>
-<strong>bugs</strong>:
-<ul><li>Fixed error in pkgdown build process.</li>
-</ul></li>
-<li>
-<strong>docs</strong>:
-<ul><li>Added example for <code>calculate_accuracy()</code> function.</li>
-<li>Modified examples for <code>plot_network_heatmap()</code> function.</li>
-<li>Updated badge display.</li>
-<li>Updated ProjectId.</li>
-</ul></li>
+<strong>fix</strong>: Correct <code>table_to_matrix()</code> and speed up matrix operations.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.1.3" id="infercsn-113">inferCSN 1.1.3<a class="anchor" aria-label="anchor" href="#infercsn-113"></a></h2>
 <ul><li>
-<strong>func</strong>:
-<ul><li>Added new network evaluation functions for assessing network quality.</li>
-<li>Updated import records for better dependency management.</li>
-</ul></li>
-<li>
-<strong>docs</strong>:
-<ul><li>Edited documentation for multiple functions.</li>
-<li>Modified documentation for <code>plot_network_heatmap()</code> function.</li>
-<li>Updated <code>test-coverage.yaml</code> file.</li>
-<li>Renamed files for better organization.</li>
-</ul></li>
-<li>
-<strong>refactor</strong>:
-<ul><li>Added check workflow for automated testing.</li>
-<li>Modified import statements.</li>
-</ul></li>
+<strong>feat</strong>: Add functions for evaluating inferred networks.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.1.2" id="infercsn-112">inferCSN 1.1.2<a class="anchor" aria-label="anchor" href="#infercsn-112"></a></h2>
 <ul><li>
-<strong>func</strong>:
-<ul><li>Renamed <code>fit_sparse_regression()</code> to <code>fit_srm()</code> for shorter function name.</li>
-<li>Modified parameters for multiple functions.</li>
-</ul></li>
-<li>
-<strong>docs</strong>:
-<ul><li>Updated package logo.</li>
-<li>Updated badge display.</li>
-</ul></li>
+<strong>compatibility</strong>: Update function arguments across the package.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.1.1" id="infercsn-111">inferCSN 1.1.1<a class="anchor" aria-label="anchor" href="#infercsn-111"></a></h2>
 <ul><li>
-<strong>func</strong>:
-<ul><li>Renamed function <code>fit_sparse_regression()</code> to <code>fit_srm()</code>.</li>
-</ul></li>
+<strong>breaking</strong>: Rename <code>fit_sparse_regression()</code> to <code>fit_srm()</code>.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.1.0" id="infercsn-110">inferCSN 1.1.0<a class="anchor" aria-label="anchor" href="#infercsn-110"></a></h2>
 <ul><li>
-<strong>func</strong>:
-<ul><li>Modified <code>algorithm</code> parameter to non-exported for internal use.</li>
-</ul></li>
+<strong>breaking</strong>: Make <code>algorithm</code> an internal parameter.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.0.9" id="infercsn-109">inferCSN 1.0.9<a class="anchor" aria-label="anchor" href="#infercsn-109"></a></h2>
 <ul><li>
-<strong>func</strong>:
-<ul><li>Added new utility functions including <code>%s%</code>, <code>matrix_to_table()</code>, <code>pearson_correlation()</code>, <code>simulate_sparse_matrix()</code>, <code>plot_coefficients()</code>, <code>split_indices()</code>, <code>subsampling_fun()</code>, and <code>weight_sift()</code>.</li>
-<li>Added new C++ functions including <code><a href="../reference/network_format.html">network_format()</a></code>, <code>prepare_calculate_metrics()</code> for improved performance.</li>
-<li>Added <code>CITATION</code> file for proper citation.</li>
-<li>Renamed function from <code>percent_samples</code> to <code>subsampling</code>.</li>
-<li>Imported native R pipe operator <code>|&gt;</code> for better compatibility with R &gt;= 4.1.0.</li>
-</ul></li>
+<strong>feat</strong>: Add matrix conversion, sparse simulation, correlation, coefficient plotting and weight filtering helpers.</li>
 <li>
-<strong>refactor</strong>:
-<ul><li>Renamed function <code>%s%</code> to <code>%ss%</code>.</li>
-<li>Renamed functions to <code>calculate_metrics()</code>.</li>
-<li>Modified structure of <code>sparse_regression()</code> output.</li>
-<li>Modified normalization method implementation.</li>
-<li>Updated <code>log_message()</code> function.</li>
-<li>Improved documentation across multiple functions.</li>
-</ul></li>
+<strong>breaking</strong>: Rename <code>percent_samples</code> to <code>subsampling</code> and <code>%s%</code> to <code>%ss%</code>. Update the output of <code>sparse_regression()</code> and consolidate metrics in <code>calculate_metrics()</code>.</li>
 <li>
-<strong>bugs</strong>:
-<ul><li>Fixed multiple coding style issues.</li>
-<li>Fixed error in various functions.</li>
-<li>Fixed warning when package installation.</li>
-<li>Fixed download badge display.</li>
-</ul></li>
-<li>
-<strong>docs</strong>:
-<ul><li>Optimized function documentation.</li>
-<li>Updated <code>.gitignore</code>.</li>
-<li>Updated packages record information.</li>
-</ul></li>
-<li>
-<strong>deps</strong>:
-<ul><li>Deleted suggests packages that are no longer needed.</li>
-<li>Deleted useless packages from dependencies.</li>
-</ul></li>
+<strong>perf</strong>: Speed up network formatting and metric preparation with C++.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.0.8" id="infercsn-108">inferCSN 1.0.8<a class="anchor" aria-label="anchor" href="#infercsn-108"></a></h2><p class="text-muted">CRAN release: 2024-08-24</p>
 <ul><li>
-<strong>func</strong>:
-<ul><li>Added <code>log_message()</code> function for consistent logging across package.</li>
-<li>Added export of <code>log_message()</code> for user access.</li>
-<li>Modified documentation for multiple functions.</li>
-</ul></li>
-<li>
-<strong>deps</strong>:
-<ul><li>Added import of <code>cli</code> package for better message formatting.</li>
-<li>Modified Imports section.</li>
-<li>Removed exports for internal functions.</li>
-</ul></li>
-<li>
-<strong>docs</strong>:
-<ul><li>Updated README.</li>
-<li>Improved documentation consistency.</li>
-</ul></li>
-<li>
-<strong>refactor</strong>:
-<ul><li>Coding style improvements.</li>
-</ul></li>
+<strong>feat</strong>: Export <code>log_message()</code> for formatted messages using <code>cli</code>.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.0.7" id="infercsn-107">inferCSN 1.0.7<a class="anchor" aria-label="anchor" href="#infercsn-107"></a></h2>
 <ul><li>
-<strong>func</strong>:
-<ul><li>Removed export of <code>prepare_network_data()</code> as internal function.</li>
-<li>Modified documentation for multiple functions.</li>
-</ul></li>
+<strong>fix</strong>: Correct <code>normalization(method = "softmax")</code>.</li>
 <li>
-<strong>bugs</strong>:
-<ul><li>Fixed error for <code>normalization()</code> when setting <code>method</code> to <code>softmax</code>.</li>
-</ul></li>
+<strong>breaking</strong>: Stop exporting <code>prepare_network_data()</code>.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.0.6" id="infercsn-106">inferCSN 1.0.6<a class="anchor" aria-label="anchor" href="#infercsn-106"></a></h2>
 <ul><li>
-<strong>func</strong>:
-<ul><li>Added new visualization functions: <code>plot_embedding()</code> and <code>plot_weight_distribution()</code>.</li>
-<li>Added new parameters for <code>plot_weight_distribution()</code>.</li>
-<li>Added <code>asMatrixParallel()</code> for parallel matrix operations.</li>
-<li>Added <code>RcppParallel</code> support for improved performance.</li>
-<li>Added <code>PKG_LIBS</code> information in Makevars.</li>
-<li>Added new function <code>check_sparsity()</code> for sparsity checking.</li>
-<li>Added new global variables.</li>
-<li>Renamed <code>performance_evaluation</code> functions.</li>
-<li>Renamed files and functions for better organization.</li>
-<li>Support for sparse matrix operations.</li>
-<li>Updated R version requirement.</li>
-<li>Reduced computation complexity for better performance.</li>
-<li>Removed export of <code>check_parameters()</code>.</li>
-</ul></li>
+<strong>feat</strong>: Add <code>plot_embedding()</code>, <code>plot_weight_distribution()</code>, <code>check_sparsity()</code> and parallel matrix conversion with <code>asMatrixParallel()</code>.</li>
 <li>
-<strong>bugs</strong>:
-<ul><li>Fixed error for <code>.weight_sift()</code>.</li>
-<li>Fixed error and improved coding style in <code>plot_scatter()</code>.</li>
-<li>Fixed document issues.</li>
-</ul></li>
+<strong>breaking</strong>: Stop exporting <code>check_parameters()</code>.</li>
 <li>
-<strong>docs</strong>:
-<ul><li>Modified documentation for multiple functions.</li>
-<li>Modified examples, parameters, and documentation.</li>
-<li>Updated <code>renv</code> files.</li>
-<li>Updated <code>Makevars</code> files.</li>
-<li>Updated document for some parameters.</li>
-</ul></li>
-<li>
-<strong>refactor</strong>:
-<ul><li>Coding style improvements.</li>
-<li>Renamed functions and files.</li>
-</ul></li>
+<strong>fix</strong>: Correct weight filtering and scatter plots.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.0.5" id="infercsn-105">inferCSN 1.0.5<a class="anchor" aria-label="anchor" href="#infercsn-105"></a></h2><p class="text-muted">CRAN release: 2024-06-26</p>
 <ul><li>
-<strong>func</strong>:
-<ul><li>Added <code>entropy</code> to filter edges in network.</li>
-<li>Added new function <code>as_matrix()</code> for matrix conversion.</li>
-<li>Added new function <code>plot_scatter()</code> for scatter plot visualization.</li>
-<li>Added new parameter for <code>plot_scatter()</code>.</li>
-<li>Added new function <code>network_sift()</code> for network filtering (renamed from previous version).</li>
-<li>Added new functions: <code>r_square()</code>, <code>plot_contrast_networks()</code>, <code>plot_dynamic_networks()</code>.</li>
-<li>Added new function <code>map_parallel()</code> and <code>parallelize_fun()</code> for parallel processing.</li>
-<li>Added <code>.softmax()</code> function.</li>
-<li>Added new parameter <code>heatmap_size_lock</code> for <code>network.heatmap()</code>.</li>
-<li>Modified S4 method for <code>inferCSN</code>.</li>
-<li>Removed <code>dynamic.networks</code>, <code>contrast.networks</code> functions (renamed/replaced).</li>
-<li>Renamed <code>net.format</code> to <code><a href="../reference/network_format.html">network_format()</a></code>.</li>
-<li>Renamed <code>dynamic.networks</code> to <code>plot_static_networks()</code>.</li>
-<li>Fixed errors and added new parameters for <code>network_sift()</code>.</li>
-<li>Deleted unnecessary functions.</li>
-<li>Modified import functions and packages.</li>
-<li>Using <code>as_matrix()</code> instead of <code><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix()</a></code> for better performance.</li>
-</ul></li>
+<strong>feat</strong>: Add entropy-based edge filtering with <code>network_sift()</code>, matrix conversion with <code>as_matrix()</code> and parallel processing with <code>map_parallel()</code> and <code>parallelize_fun()</code>.</li>
 <li>
-<strong>deps</strong>:
-<ul><li>Removed <code>progress</code> package and added <code>pbapply</code> package.</li>
-<li>Added new packages for enhanced functionality.</li>
-<li>Updated imports.</li>
-</ul></li>
+<strong>feat</strong>: Add <code>r_square()</code>, <code>plot_scatter()</code> and static, dynamic and contrast network plots. Support <code>heatmap_size_lock</code> in <code>network.heatmap()</code>.</li>
 <li>
-<strong>bugs</strong>:
-<ul><li>Fixed error in <code>check.parameters()</code>.</li>
-<li>Fixed multiple errors.</li>
-<li>Fixed warning.</li>
-<li>Fixed note info.</li>
-</ul></li>
+<strong>breaking</strong>: Rename <code>net.format</code> to <code><a href="../reference/network_format.html">network_format()</a></code> and replace the legacy <code>dynamic.networks</code> and <code>contrast.networks</code> interfaces.</li>
 <li>
-<strong>docs</strong>:
-<ul><li>Updated <code>badges</code>.</li>
-<li>Modified examples.</li>
-<li>Updated <code>_pkgdown.yml</code>.</li>
-<li>Modified examples and figure style.</li>
-<li>Updated <code>renv</code> file.</li>
-<li>Modified parameter description of functions.</li>
-<li>Updated <code>.gitignore</code>.</li>
-<li>Updated README.</li>
-</ul></li>
-<li>
-<strong>refactor</strong>:
-<ul><li>Coding style improvements across multiple files.</li>
-<li>Improved function organization.</li>
-</ul></li>
+<strong>fix</strong>: Correct parameter validation and network filtering.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.0.3" id="infercsn-103">inferCSN 1.0.3<a class="anchor" aria-label="anchor" href="#infercsn-103"></a></h2><p class="text-muted">CRAN release: 2024-04-17</p>
 <ul><li>
-<strong>func</strong>:
-<ul><li>Added new function <code>weight_filter()</code> for filtering weights.</li>
-<li>Added new parameters for <code>network.heatmap()</code>.</li>
-<li>Set <code>crossweight</code> example to <code>\dontrun{}</code> for CRAN compatibility.</li>
-</ul></li>
-<li>
-<strong>docs</strong>:
-<ul><li>Updated NAMESPACE and import records.</li>
-</ul></li>
+<strong>feat</strong>: Add <code>weight_filter()</code> and extend <code>network.heatmap()</code> options.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.0.2" id="infercsn-102">inferCSN 1.0.2<a class="anchor" aria-label="anchor" href="#infercsn-102"></a></h2>
 <ul><li>
-<strong>func</strong>:
-<ul><li>Added new function <code>normalization()</code> for data normalization.</li>
-<li>Added new function <code>crossweight()</code> for cross-weight analysis.</li>
-<li>Added new function <code>crossweight_params()</code>.</li>
-<li>Added new function <code>extract_net()</code> (later deleted).</li>
-<li>Added new example data <code>example_meta_data</code>.</li>
-<li>Updated <code>crossweight</code> and related functions.</li>
-<li>Updated example data.</li>
-<li>Added new parameters for <code>calculate.gene.rank()</code>.</li>
-<li>Renamed function to <code>filter_sort.matrix</code> to handle CRAN warning.</li>
-<li>Renamed multiple functions for consistency.</li>
-<li>Deleted function <code>extract_net()</code>.</li>
-</ul></li>
+<strong>feat</strong>: Add <code>normalization()</code>, <code>crossweight()</code>, <code>crossweight_params()</code> and the <code>example_meta_data</code> dataset.</li>
 <li>
-<strong>bugs</strong>:
-<ul><li>Fixed error when <code>sample</code>.</li>
-<li>Fixed multiple errors.</li>
-<li>Fixed pkgdown error.</li>
-</ul></li>
-<li>
-<strong>docs</strong>:
-<ul><li>Updated README.</li>
-<li>Updated <code>crossweight.Rd</code>.</li>
-<li>Updated <code>_pkgdown.yml</code>.</li>
-<li>Updated NAMESPACE.</li>
-<li>Updated <code>renv.lock</code>.</li>
-<li>Modified examples.</li>
-<li>Formatted progress information.</li>
-</ul></li>
-<li>
-<strong>refactor</strong>:
-<ul><li>Fixed coding style issues.</li>
-</ul></li>
+<strong>compatibility</strong>: Extend <code>calculate.gene.rank()</code> and rename the matrix filter to <code>filter_sort.matrix</code>.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.0.1" id="infercsn-101">inferCSN 1.0.1<a class="anchor" aria-label="anchor" href="#infercsn-101"></a></h2><p class="text-muted">CRAN release: 2024-03-15</p>
 <ul><li>
-<strong>func</strong>:
-<ul><li>Added new function <code>filter.sort.matrix()</code> for efficient matrix filtering and sorting.</li>
-<li>Optimized memory consumption for handling large datasets.</li>
-<li>Modified function used to handle data.</li>
-<li>Modified parameter <code>k_folds</code>.</li>
-<li>Modified parameter <code>regulators_num</code>.</li>
-<li>Renamed multiple functions for consistency: <code>calculate.gene.rank()</code>, <code>sub.model.fit()</code>, <code>model.fit()</code>, <code>single.network()</code>.</li>
-<li>Added examples for multiple functions including <code>network.heatmap()</code>, <code>dynamic.networks()</code>.</li>
-<li>Added new parameter for <code>net.format()</code>.</li>
-<li>Modified some functions for better performance.</li>
-<li>Fixed error code.</li>
-</ul></li>
+<strong>perf</strong>: Add <code>filter.sort.matrix()</code> and reduce memory use on large datasets.</li>
 <li>
-<strong>bugs</strong>:
-<ul><li>Fixed multiple errors.</li>
-</ul></li>
-<li>
-<strong>docs</strong>:
-<ul><li>Updated README with improved examples.</li>
-<li>Updated <code>_pkgdown.yml</code>.</li>
-<li>Updated <code>.gitignore</code>.</li>
-<li>Updated <code>cran_release.R</code>.</li>
-<li>Updated <code>.Rbuildignore</code>.</li>
-<li>Modified parameter information.</li>
-<li>Added test examples for <code>table_to_matrix()</code>.</li>
-<li>Updated logo.svg.</li>
-</ul></li>
-<li>
-<strong>refactor</strong>:
-<ul><li>Removed test files.</li>
-<li>Updated NAMESPACE.</li>
-<li>Updated renv file.</li>
-<li>Added examples throughout.</li>
-</ul></li>
+<strong>compatibility</strong>: Update <code>k_folds</code> and <code>regulators_num</code> and revise the names of gene ranking and model fitting functions.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.0.0" id="infercsn-100">inferCSN 1.0.0<a class="anchor" aria-label="anchor" href="#infercsn-100"></a></h2><p class="text-muted">CRAN release: 2024-02-09</p>
 <ul><li>
-<strong>feat</strong>:
-<ul><li>First major release of inferCSN package.</li>
-<li>Core functionality for inferring cell-specific gene regulatory networks.</li>
-<li>Sparse regression-based network inference algorithm.</li>
-<li>Support for single-cell RNA-seq data.</li>
-<li>Network visualization and analysis functions.</li>
-<li>Performance evaluation metrics.</li>
-</ul></li>
-<li>
-<strong>docs</strong>:
-<ul><li>Complete documentation for all exported functions.</li>
-<li>Comprehensive README with usage examples.</li>
-<li>Package website with pkgdown.</li>
-</ul></li>
+<strong>feat</strong>: Infer cell-specific regulatory networks from single-cell RNA-seq data using sparse regression. Visualize networks and evaluate inference performance.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.99.9" id="infercsn-0999">inferCSN 0.99.9<a class="anchor" aria-label="anchor" href="#infercsn-0999"></a></h2><p class="text-muted">CRAN release: 2024-01-10</p>
 <ul><li>
-<strong>func</strong>:
-<ul><li>Updated <code>table_to_matrix.cpp</code> for improved performance.</li>
-<li>Updated version to 0.99.9 in preparation for CRAN submission.</li>
-</ul></li>
-<li>
-<strong>docs</strong>:
-<ul><li>Updated <code>cran_release.R</code>.</li>
-<li>Fixed example information.</li>
-<li>Added new function and renamed files.</li>
-</ul></li>
+<strong>perf</strong>: Speed up <code>table_to_matrix()</code>.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.99.8" id="infercsn-0998">inferCSN 0.99.8<a class="anchor" aria-label="anchor" href="#infercsn-0998"></a></h2><p class="text-muted">CRAN release: 2023-12-04</p>
 <ul><li>
-<strong>func</strong>:
-<ul><li>Updated <code><a href="../reference/inferCSN.html">inferCSN()</a></code> function with improvements.</li>
-<li>Updated C++ functions for better performance.</li>
-<li>Updated and formatted code across multiple files.</li>
-<li>Updated example data.</li>
-</ul></li>
-<li>
-<strong>bugs</strong>:
-<ul><li>Fixed pkgdown error.</li>
-</ul></li>
-<li>
-<strong>docs</strong>:
-<ul><li>Fixed error and modified documentation.</li>
-<li>Updated <code>renv.lock</code>.</li>
-<li>Updated <code>requirements.sh</code>.</li>
-</ul></li>
+<strong>perf</strong>: Speed up C++ routines used in network inference.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.99.7" id="infercsn-0997">inferCSN 0.99.7<a class="anchor" aria-label="anchor" href="#infercsn-0997"></a></h2><p class="text-muted">CRAN release: 2023-10-30</p>
 <ul><li>
-<strong>func</strong>:
-<ul><li>Fixed error when compiling on CentOS system.</li>
-<li>Updated <code>requirements.sh</code>.</li>
-</ul></li>
-<li>
-<strong>refactor</strong>:
-<ul><li>Version update for CRAN submission preparation.</li>
-</ul></li>
+<strong>fix</strong>: Resolve a compilation error on CentOS.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.1" id="infercsn-011">inferCSN 0.1.1<a class="anchor" aria-label="anchor" href="#infercsn-011"></a></h2>
 <ul><li>
-<strong>func</strong>:
-<ul><li>Initial package development.</li>
-<li>Basic sparse regression implementation.</li>
-<li>C++ integration for performance.</li>
-</ul></li>
-<li>
-<strong>docs</strong>:
-<ul><li>Basic documentation structure.</li>
-<li>Initial README.</li>
-</ul></li>
+<strong>feat</strong>: Implement sparse regression with C++ support.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.0" id="infercsn-010">inferCSN 0.1.0<a class="anchor" aria-label="anchor" href="#infercsn-010"></a></h2>
 <ul><li>
-<strong>feat</strong>:
-<ul><li>Initial version.</li>
-</ul></li>
+<strong>feat</strong>: Initial release.</li>
 </ul></div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
