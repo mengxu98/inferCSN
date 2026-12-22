@@ -180,7 +180,9 @@ test_that("inference can reuse the weighted lagged design without changing edges
 
   no_time <- native(expression, colnames(expression), matrix(numeric(), n, 0L), params)
   expect_identical(attr(no_time, "fwl_design", exact = TRUE), list(lagged = FALSE))
-  too_few <- native(expression[1L, , drop = FALSE], colnames(expression),
-    matrix(numeric(), 1L, 0L), params)
+  too_few <- native(
+    expression[1L, , drop = FALSE], colnames(expression),
+    matrix(numeric(), 1L, 0L), params
+  )
   expect_identical(attr(too_few, "fwl_design", exact = TRUE), list(lagged = FALSE))
 })
