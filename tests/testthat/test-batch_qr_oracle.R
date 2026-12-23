@@ -1,7 +1,11 @@
 qr_inverse_diagonal <- function(x) {
-  vapply(seq_len(ncol(x)), function(j) {
-    1 / sum(lm.fit(x[, -j, drop = FALSE], x[, j])$residuals^2)
-  }, numeric(1))
+  vapply(
+    seq_len(ncol(x)),
+    function(j) {
+      1 / sum(lm.fit(x[, -j, drop = FALSE], x[, j])$residuals^2)
+    },
+    numeric(1)
+  )
 }
 
 test_that("QR inverse diagonals agree with analytic values and response refits", {
@@ -11,11 +15,19 @@ test_that("QR inverse diagonals agree with analytic values and response refits",
   y <- as.numeric(x %*% beta) + c(0, 0, 0, 1)
   inverse_diagonal <- qr_inverse_diagonal(x)
   expect_true(all(is.finite(inverse_diagonal) & inverse_diagonal > 0))
-  expect_equal(inverse_diagonal, c(7 / 380, 1 / 475, 1 / 380), tolerance = 1e-12)
+  expect_equal(
+    inverse_diagonal,
+    c(7 / 380, 1 / 475, 1 / 380),
+    tolerance = 1e-12
+  )
   full_rss <- sum(lm.fit(x, y)$residuals^2)
-  deleted_rss <- vapply(seq_len(ncol(x)), function(j) {
-    sum(lm.fit(x[, -j, drop = FALSE], y)$residuals^2)
-  }, numeric(1))
+  deleted_rss <- vapply(
+    seq_len(ncol(x)),
+    function(j) {
+      sum(lm.fit(x[, -j, drop = FALSE], y)$residuals^2)
+    },
+    numeric(1)
+  )
   expect_equal(full_rss, 1, tolerance = 1e-12)
   expect_equal(
     100 * log(1 + beta^2 / inverse_diagonal) - log(100),
@@ -38,9 +50,13 @@ test_that("batch supports and deletion evidence agree with direct QR refits", {
     ))
     candidates <- list(seq_len(7), c(1L, 3L, 4L, 5L, 7L))
     cap <- 4L
-    fit <- fit_greedy_l0_batch(crossprod(x), crossprod(x, y), colSums(y^2),
+    fit <- fit_greedy_l0_batch(
+      crossprod(x),
+      crossprod(x, y),
+      colSums(y^2),
       candidates,
-      n_obs = n, max_support_size = cap
+      n_obs = n,
+      max_support_size = cap
     )
     for (target in 1:2) {
       keep <- which(fit$target_index == target)
@@ -55,12 +71,18 @@ test_that("batch supports and deletion evidence agree with direct QR refits", {
         }
         list(rss = sum(model$residuals^2), coefficient = model$coefficients)
       }
-      bic <- function(s) n * log(max(qr_fit(s)$rss / n, 1e-12)) + length(s) * log(n)
+      bic <- function(s) {
+        n * log(max(qr_fit(s)$rss / n, 1e-12)) + length(s) * log(n)
+      }
       expect_true(all(selected %in% candidates[[target]]))
       expect_lte(length(selected), cap)
       expect_equal(fit$rss[target], qr_fit(selected)$rss, tolerance = 1e-7)
       expect_equal(fit$bic[target], bic(selected), tolerance = 1e-7)
-      expect_equal(fit$standardized_beta[keep], unname(qr_fit(selected)$coefficient), tolerance = 1e-7)
+      expect_equal(
+        fit$standardized_beta[keep],
+        unname(qr_fit(selected)$coefficient),
+        tolerance = 1e-7
+      )
       for (j in seq_along(selected)) {
         delta <- bic(selected[-j]) - bic(selected)
         expect_gte(delta, -1e-7)
@@ -68,9 +90,18 @@ test_that("batch supports and deletion evidence agree with direct QR refits", {
       }
       outside <- setdiff(candidates[[target]], selected)
       neighbours <- lapply(seq_along(selected), function(j) selected[-j])
-      if (length(selected) < cap) neighbours <- c(neighbours, lapply(outside, function(j) c(selected, j)))
-      for (j in seq_along(selected)) neighbours <- c(neighbours, lapply(outside, function(k) c(selected[-j], k)))
-      expect_true(all(vapply(neighbours, bic, numeric(1)) >= bic(selected) - 1e-6))
+      if (length(selected) < cap) {
+        neighbours <- c(neighbours, lapply(outside, function(j) c(selected, j)))
+      }
+      for (j in seq_along(selected)) {
+        neighbours <- c(
+          neighbours,
+          lapply(outside, function(k) c(selected[-j], k))
+        )
+      }
+      expect_true(all(
+        vapply(neighbours, bic, numeric(1)) >= bic(selected) - 1e-6
+      ))
     }
   }
 })
@@ -83,12 +114,22 @@ test_that("pivoted Gram fits restore predictor columns and deletion evidence", {
   expected_evidence <- 100 * log(1 + beta^2 / diag(solve(gram))) - log(100)
 
   for (candidate_order in list(1:3, 3:1, c(2L, 1L, 3L))) {
-    fit <- fit_greedy_l0_batch(gram, xty, y_ss, list(candidate_order), n_obs = 100)
+    fit <- fit_greedy_l0_batch(
+      gram,
+      xty,
+      y_ss,
+      list(candidate_order),
+      n_obs = 100
+    )
     expect_setequal(fit$predictor_index, 1:3)
     index <- match(1:3, fit$predictor_index)
     expect_equal(fit$standardized_beta[index], beta, tolerance = 1e-12)
     expect_equal(fit$rss, 1, tolerance = 1e-10)
-    expect_equal(fit$deletion_delta_bic[index], expected_evidence, tolerance = 1e-10)
+    expect_equal(
+      fit$deletion_delta_bic[index],
+      expected_evidence,
+      tolerance = 1e-10
+    )
   }
 })
 
@@ -96,8 +137,10 @@ test_that("constant, singleton, duplicate and wide predictors obey support contr
   set.seed(3190)
   signal <- rnorm(12)
   fixtures <- list(
-    matrix(1, 12, 2), matrix(signal, ncol = 1),
-    cbind(signal, signal, rnorm(12)), matrix(rnorm(12 * 20), 12, 20)
+    matrix(1, 12, 2),
+    matrix(signal, ncol = 1),
+    cbind(signal, signal, rnorm(12)),
+    matrix(rnorm(12 * 20), 12, 20)
   )
   for (x in fixtures) {
     fit <- fit_greedy_l0(x, signal + rnorm(12, sd = 0.1), verbose = FALSE)
@@ -124,7 +167,13 @@ test_that("long forward paths preserve coefficients and deletion evidence with p
     expect_true(all(is.finite(inverse_diagonal) & inverse_diagonal > 0))
     evidence <- 1000 * log(1 + beta^2 / inverse_diagonal) - log(1000)
     for (candidate_order in list(1:12, 12:1)) {
-      fit <- fit_greedy_l0_batch(gram, xty, y_ss, list(candidate_order), n_obs = 1000)
+      fit <- fit_greedy_l0_batch(
+        gram,
+        xty,
+        y_ss,
+        list(candidate_order),
+        n_obs = 1000
+      )
       expect_setequal(fit$predictor_index, 1:12)
       index <- match(1:12, fit$predictor_index)
       expect_equal(fit$standardized_beta[index], beta, tolerance = 1e-8)
@@ -147,7 +196,10 @@ test_that("large selected supports preserve coefficients and deletion evidence",
     expect_true(all(is.finite(inverse_diagonal) & inverse_diagonal > 0))
     evidence <- 1000 * log(1 + beta^2 / inverse_diagonal) - log(1000)
     fit <- fit_greedy_l0_batch(
-      gram, xty, y_ss, list(seq_len(p)),
+      gram,
+      xty,
+      y_ss,
+      list(seq_len(p)),
       n_obs = 1000
     )
     expect_setequal(fit$predictor_index, seq_len(p))
@@ -160,7 +212,12 @@ test_that("large selected supports preserve coefficients and deletion evidence",
 
 test_that("static network output is invariant to core count and row ordering", {
   set.seed(3191)
-  x <- matrix(rnorm(80 * 5), 80, 5, dimnames = list(paste0("c", 1:80), paste0("g", 1:5)))
+  x <- matrix(
+    rnorm(80 * 5),
+    80,
+    5,
+    dimnames = list(paste0("c", 1:80), paste0("g", 1:5))
+  )
   x[, 4] <- x[, 1] - x[, 2] + rnorm(80, sd = 0.1)
   one <- expect_network_across_cores(x)
   canonical <- function(z) {
@@ -168,7 +225,11 @@ test_that("static network output is invariant to core count and row ordering", {
     rownames(z) <- NULL
     z
   }
-  expect_equal(canonical(one), canonical(inferCSN(x[80:1, ], cores = 1, verbose = FALSE)), tolerance = 1e-12)
+  expect_equal(
+    canonical(one),
+    canonical(inferCSN(x[80:1, ], cores = 1, verbose = FALSE)),
+    tolerance = 1e-12
+  )
 })
 
 test_that("batch agrees with a QR backward reference removing multiple redundant predictors", {
@@ -178,7 +239,11 @@ test_that("batch agrees with a QR backward reference removing multiple redundant
   x[, 6] <- scale(x[, 1] + x[, 2] + rnorm(n, sd = .4))
   y <- as.numeric(scale(1.5 * x[, 1] - x[, 2] + rnorm(n, sd = .01)))
   bic <- function(s) {
-    rss <- if (length(s)) sum(lm.fit(x[, s, drop = FALSE], y)$residuals^2) else sum(y^2)
+    rss <- if (length(s)) {
+      sum(lm.fit(x[, s, drop = FALSE], y)$residuals^2)
+    } else {
+      sum(y^2)
+    }
     n * log(max(rss / n, 1e-12)) + length(s) * log(n)
   }
   support <- 1:6
@@ -186,13 +251,21 @@ test_that("batch agrees with a QR backward reference removing multiple redundant
   repeat {
     trials <- lapply(seq_along(support), function(i) support[-i])
     scores <- vapply(trials, bic, numeric(1))
-    if (!length(scores) || min(scores) >= tail(trajectory, 1) - 1e-8) break
+    if (!length(scores) || min(scores) >= tail(trajectory, 1) - 1e-8) {
+      break
+    }
     support <- trials[[which.min(scores)]]
     trajectory <- c(trajectory, min(scores))
   }
   expect_gte(length(trajectory) - 1L, 2L)
   expect_true(all(diff(trajectory) < 0))
-  fit <- fit_greedy_l0_batch(crossprod(x), matrix(crossprod(x, y), ncol = 1), sum(y^2), list(1:6), n)
+  fit <- fit_greedy_l0_batch(
+    crossprod(x),
+    matrix(crossprod(x, y), ncol = 1),
+    sum(y^2),
+    list(1:6),
+    n
+  )
   expect_setequal(fit$predictor_index, support)
   expect_equal(fit$bic, tail(trajectory, 1), tolerance = 1e-7)
 })
@@ -201,8 +274,11 @@ test_that("batch workspace reuse preserves changing candidate sets and target or
   set.seed(1013)
   x <- scale(matrix(rnorm(80 * 70), 80))
   y <- cbind(
-    x[, 2] - x[, 8] + rnorm(80, sd = 0.2), rnorm(80), 0,
-    x[, 5] + rnorm(80, sd = 0.3), rnorm(80)
+    x[, 2] - x[, 8] + rnorm(80, sd = 0.2),
+    rnorm(80),
+    0,
+    x[, 5] + rnorm(80, sd = 0.3),
+    rnorm(80)
   )
   gram <- crossprod(x)
   xty <- crossprod(x, y)
@@ -211,11 +287,18 @@ test_that("batch workspace reuse preserves changing candidate sets and target or
   batch <- fit_greedy_l0_batch(gram, xty, ss, candidates, nrow(x))
   for (i in seq_along(candidates)) {
     single <- fit_greedy_l0_batch(
-      gram, xty[, i, drop = FALSE], ss[i],
-      candidates[i], nrow(x)
+      gram,
+      xty[, i, drop = FALSE],
+      ss[i],
+      candidates[i],
+      nrow(x)
     )
     edges <- batch$target_index == i
-    for (field in c("predictor_index", "standardized_beta", "deletion_delta_bic")) {
+    for (field in c(
+      "predictor_index",
+      "standardized_beta",
+      "deletion_delta_bic"
+    )) {
       expect_identical(batch[[field]][edges], single[[field]])
     }
     for (field in c("candidate_size", "support_size", "rss", "bic", "status")) {
@@ -281,9 +364,19 @@ test_that("shared Gram scans preserve unused nonfinite values and late errors", 
   cross[1L, 12L] <- Inf
   expect_error(run(gram, z = cross), "cross-products must be finite")
   for (i in seq_len(ncol(y))) {
-    single <- fit_greedy_l0_batch(gram, xty[, i, drop = FALSE], colSums(y^2)[i], candidates[i], n)
+    single <- fit_greedy_l0_batch(
+      gram,
+      xty[, i, drop = FALSE],
+      colSums(y^2)[i],
+      candidates[i],
+      n
+    )
     selected <- reference$target_index == i
-    for (field in c("predictor_index", "standardized_beta", "deletion_delta_bic")) {
+    for (field in c(
+      "predictor_index",
+      "standardized_beta",
+      "deletion_delta_bic"
+    )) {
       expect_identical(reference[[field]][selected], single[[field]])
     }
     for (field in c("candidate_size", "support_size", "rss", "bic", "status")) {

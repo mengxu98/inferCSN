@@ -5,14 +5,22 @@ test_that("network formatting preserves data frames, signs and empty selections"
     weight = c(-2, 0, NA_real_, 1, 3)
   )
   expected <- data.frame(
-    regulator = c("A", "B"), target = c("X", "X"), weight = c(2, 1),
+    regulator = c("A", "B"),
+    target = c("X", "X"),
+    weight = c(2, 1),
     Interaction = c("Repression", "Activation")
   )
   expect_identical(network_format(edges, targets = "X"), expected)
   signed <- expected[c("regulator", "target", "weight")]
   signed$weight <- c(-2, 1)
-  expect_identical(network_format(edges, targets = "X", abs_weight = FALSE), signed)
-  expect_identical(network_format(edges, regulators = character()), expected[FALSE, ])
+  expect_identical(
+    network_format(edges, targets = "X", abs_weight = FALSE),
+    signed
+  )
+  expect_identical(
+    network_format(edges, regulators = character()),
+    expected[FALSE, ]
+  )
 })
 
 test_that("matrix filtering retains duplicate and missing name behavior", {
@@ -172,7 +180,10 @@ test_that("network weights and ordering are deterministic across core counts", {
   colnames(regulators) <- paste0("tf_", seq_len(ncol(regulators)))
   expression <- cbind(
     regulators,
-    target_a = 1.5 * regulators[, 1] - 0.8 * regulators[, 2] + rnorm(n, sd = 0.1),
+    target_a = 1.5 *
+      regulators[, 1] -
+      0.8 * regulators[, 2] +
+      rnorm(n, sd = 0.1),
     target_b = -1.1 * regulators[, 3] + rnorm(n, sd = 0.2),
     target_c = 0.7 * regulators[, 4] + rnorm(n, sd = 0.3)
   )
