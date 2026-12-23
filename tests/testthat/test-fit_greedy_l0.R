@@ -13,7 +13,10 @@ test_that("fit_greedy_l0 recovers a sparse signal and reports its path model", {
   expect_setequal(fit$model$support, c("tf_a", "tf_b"))
   expect_gt(fit$metrics$r_squared, 0.95)
   expect_equal(
-    unname(fit$coefficients$coefficient[match("noise", fit$coefficients$variable)]),
+    unname(fit$coefficients$coefficient[match(
+      "noise",
+      fit$coefficients$variable
+    )]),
     0
   )
 })
@@ -168,8 +171,11 @@ test_that("fit_greedy_l0 terminates at a delete-add-swap BIC local optimum", {
     dimnames = list(NULL, paste0("tf_", seq_len(p)))
   )
   x[, "tf_8"] <- x[, "tf_1"] + x[, "tf_2"] + rnorm(n, sd = 0.35)
-  y <- 1.3 * x[, "tf_1"] - 0.9 * x[, "tf_2"] +
-    0.6 * x[, "tf_4"] + rnorm(n, sd = 0.3)
+  y <- 1.3 *
+    x[, "tf_1"] -
+    0.9 * x[, "tf_2"] +
+    0.6 * x[, "tf_4"] +
+    rnorm(n, sd = 0.3)
   support_cap <- 4L
 
   fit <- fit_greedy_l0(x, y, max_support_size = support_cap)
@@ -237,7 +243,8 @@ test_that("near-collinear randomized fits are exhaustive one-exchange optima", {
         }
         rss <- sum(lm.fit(z_x[, candidate, drop = FALSE], z_y)$residuals^2)
       }
-      nrow(z_x) * log(max(rss / nrow(z_x), 1e-12)) +
+      nrow(z_x) *
+        log(max(rss / nrow(z_x), 1e-12)) +
         length(candidate) * log(nrow(z_x))
     }
     c(current = bic(selected), vapply(neighbours, bic, numeric(1)))

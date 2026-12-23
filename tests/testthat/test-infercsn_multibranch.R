@@ -12,10 +12,12 @@ test_that("inferCSN pools all pseudotime branches without column-order dependenc
   branch_a <- seq_len(cells_per_branch)
   branch_b <- cells_per_branch + seq_len(cells_per_branch)
   target_a[branch_a[(lag + 1L):cells_per_branch]] <-
-    2 * tf_a[branch_a[seq_len(cells_per_branch - lag)]] +
+    2 *
+    tf_a[branch_a[seq_len(cells_per_branch - lag)]] +
     rnorm(cells_per_branch - lag, sd = 0.02)
   target_b[branch_b[(lag + 1L):cells_per_branch]] <-
-    -1.6 * tf_b[branch_b[seq_len(cells_per_branch - lag)]] +
+    -1.6 *
+    tf_b[branch_b[seq_len(cells_per_branch - lag)]] +
     rnorm(cells_per_branch - lag, sd = 0.02)
 
   expression <- cbind(
@@ -178,11 +180,24 @@ test_that("inference can reuse the weighted lagged design without changing edges
   attr(updated, "fwl_design") <- NULL
   expect_identical(updated, ordinary)
 
-  no_time <- native(expression, colnames(expression), matrix(numeric(), n, 0L), params)
-  expect_identical(attr(no_time, "fwl_design", exact = TRUE), list(lagged = FALSE))
-  too_few <- native(
-    expression[1L, , drop = FALSE], colnames(expression),
-    matrix(numeric(), 1L, 0L), params
+  no_time <- native(
+    expression,
+    colnames(expression),
+    matrix(numeric(), n, 0L),
+    params
   )
-  expect_identical(attr(too_few, "fwl_design", exact = TRUE), list(lagged = FALSE))
+  expect_identical(
+    attr(no_time, "fwl_design", exact = TRUE),
+    list(lagged = FALSE)
+  )
+  too_few <- native(
+    expression[1L, , drop = FALSE],
+    colnames(expression),
+    matrix(numeric(), 1L, 0L),
+    params
+  )
+  expect_identical(
+    attr(too_few, "fwl_design", exact = TRUE),
+    list(lagged = FALSE)
+  )
 })

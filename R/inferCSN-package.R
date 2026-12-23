@@ -53,13 +53,22 @@ infercsn_logo <- function(unicode = cli::is_utf8_output()) {
   }
 
   cols <- c(
-    "red", "yellow", "green", "magenta", "cyan",
-    "yellow", "green", "white", "magenta", "cyan"
+    "red",
+    "yellow",
+    "green",
+    "magenta",
+    "cyan",
+    "yellow",
+    "green",
+    "white",
+    "magenta",
+    "cyan"
   )
 
   col_hexa <- mapply(
     function(x, y) cli::make_ansi_style(y)(x),
-    hexa, cols,
+    hexa,
+    cols,
     SIMPLIFY = FALSE
   )
 

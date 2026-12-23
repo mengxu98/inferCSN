@@ -8,8 +8,12 @@ test_that("deletion evidence uses the same finite-response rows as the fit", {
   observed <- fit_greedy_l0(x, y, verbose = FALSE)
   expected <- fit_greedy_l0(x[keep, , drop = FALSE], y[keep], verbose = FALSE)
   expect_identical(observed$model, expected$model)
-  expect_identical(observed$coefficients$coefficient, expected$coefficients$coefficient)
-  expect_equal(observed$coefficients$deletion_delta_bic,
+  expect_identical(
+    observed$coefficients$coefficient,
+    expected$coefficients$coefficient
+  )
+  expect_equal(
+    observed$coefficients$deletion_delta_bic,
     expected$coefficients$deletion_delta_bic,
     tolerance = 1e-12
   )
